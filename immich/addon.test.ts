@@ -45,7 +45,7 @@ function setup(
 
 test('définition, configuration et contrat', async (t) => {
   const f = setup(t);
-  assert.equal(addon.minCoreVersion, '0.2.0');
+  assert.equal(addon.minCoreVersion, '0.5.0');
   assert.equal(f.runtime.validateConfig(addon.id, addon.configDefaults).ok, true);
   for (const serverUrl of ['', 'immich.local:2283', 'ftp://immich.local']) {
     assert.equal(
@@ -127,8 +127,7 @@ test('recherche intelligente CLIP par mot-clé', async (t) => {
 });
 
 test('photos les plus récentes via /api/search/metadata et déclaration perSource', async (t) => {
-  const secretDecl = addon.secrets?.[0] as { perSource?: boolean } | undefined;
-  assert.equal(secretDecl?.perSource, true);
+  assert.equal(addon.secrets?.[0]?.perSource, true);
 
   const f = setup(t);
   const { outcome } = await f.invoke('search', { query: 'dernières photos', count: 3 });

@@ -14,8 +14,8 @@ Le module Immich permet de consulter les souvenirs du jour et de rechercher des 
 
 Le module a besoin d’une clé API Immich (gratuite, générée depuis les paramètres du compte sur votre serveur Immich).
 
-- **Une clé par profil (`perSource: true`)** : sur un cœur Cornelius qui prend en charge les jetons par source, vous pouvez saisir une clé API Immich propre à chaque source rattachée à un profil. Chaque personne reconnue devant le miroir par reconnaissance faciale accède alors uniquement à sa propre photothèque Immich avec une clé révocable individuellement.
-- **Clé partagée du foyer (repli)** : si vous saisissez une clé au niveau du module (dans l’administration ou via `.env`), elle sert de repli pour toute source sans clé propre, et reste le comportement par défaut sur un cœur plus ancien qui ignore `perSource` :
+- **Une clé par profil (`perSource: true`, Cornelius 0.5.0)** : vous pouvez saisir une clé API Immich propre à chaque source rattachée à un profil. Chaque personne reconnue devant le miroir par reconnaissance faciale accède alors uniquement à sa propre photothèque Immich avec une clé révocable individuellement.
+- **Clé partagée du foyer (repli)** : si vous saisissez une clé au niveau du module (dans l’administration ou via `.env`), elle sert de repli pour toute source sans clé propre :
 
 ```ini
 CORNELIUS_IMMICH_API_KEY=votre-cle-api-immich
@@ -34,7 +34,7 @@ Dans **Modules → Immich → Ajouter une source** :
 ## Limites
 
 - **Confidentialité et données externes** : le miroir affiche les noms de fichiers des photos ainsi que la ville et le pays issus des métadonnées EXIF, visibles par toute personne dans la pièce. Ces métadonnées textuelles sont également transmises au fournisseur du modèle vocal/LLM configuré pour formuler la réponse orale.
-- Sur un cœur Cornelius antérieur à la prise en charge de `perSource`, toutes les sources utilisent la clé unique du module.
+- Nécessite Cornelius 0.5.0 ou plus récent (gestion des clés par profil).
 - La recherche sémantique (`search`) est filtrée sur les images (`type: IMAGE`) et dépend du modèle CLIP activé sur votre serveur Immich.
 - En cas d’adresse invalide ou de clé absente (`config_invalid`), de clé refusée (`401`), de réponse illisible ou tronquée au-delà de 2 Mio (`malformed`), ou de serveur injoignable (`unavailable`), le module signale l’incident sans le masquer par une carte vide.
 - Licence des données : données privées hébergées sur votre propre instance Immich.

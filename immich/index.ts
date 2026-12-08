@@ -114,7 +114,7 @@ const addon: AddonDefinition<ImmichConfig, ImmichData> = {
   id: 'immich',
   apiVersion: 1,
   version: '1.1.0',
-  minCoreVersion: '0.2.0',
+  minCoreVersion: '0.5.0',
   sourceLabel: 'Immich (photothèque)',
   display: {
     name: 'Immich',
@@ -151,7 +151,7 @@ const addon: AddonDefinition<ImmichConfig, ImmichData> = {
       label: 'une clé API Immich',
       note: 'lecture des médias et souvenirs',
       perSource: true,
-    } as AddonDefinition['secrets'] extends (infer T)[] | undefined ? T : never,
+    },
   ],
   tools: [
     {
