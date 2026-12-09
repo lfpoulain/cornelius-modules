@@ -78,7 +78,7 @@ async function collect(context: Context) {
       };
     }
     cleanedQuery = nettoyerDemande(rawQuery);
-    const rawType = typeof context.args?.type === 'string' ? context.args.type : 'artist';
+    const rawType = typeof context.args?.mediaType === 'string' ? context.args.mediaType : 'artist';
     payload.query = cleanedQuery;
     payload.type = ['artist', 'album', 'playlist', 'track'].includes(rawType)
       ? rawType
@@ -222,7 +222,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           description:
             "Choisir 'search' pour toute demande de musique/artiste/album/chanson/playlist. Choisir 'pause', 'play' ou 'next' uniquement pour les contrôles de lecture.",
         },
-        type: {
+        mediaType: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
           description:
