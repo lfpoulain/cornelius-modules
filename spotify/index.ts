@@ -22,7 +22,7 @@ type SpotifyArgs = {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.0.0',
+  version: '1.0.1',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
@@ -54,8 +54,9 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   tools: [
     {
       name: 'control',
+      query: true,
       description:
-        'Contrôler Spotify : lancer un artiste, un album ou une playlist, ou mettre en pause / reprendre / passer au morceau suivant.',
+        'Contrôler Spotify : lancer un artiste, un album, une chanson ou une playlist, ou mettre en pause / reprendre / passer au morceau suivant.',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -66,18 +67,18 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
             type: 'string',
             enum: ['search', 'play', 'pause', 'next'],
             description:
-              "Action à exécuter : 'search' pour lancer un artiste/album/playlist, 'play' pour reprendre, 'pause' pour arrêter, 'next' pour suivant.",
+              "Action à exécuter : 'search' pour lancer un artiste/album/chanson/playlist, 'play' pour reprendre la lecture en cours, 'pause' pour arrêter, 'next' pour suivant.",
           },
           query: {
             type: ['string', 'null'],
             description:
-              "Nom exact de l'artiste, de l'album ou de la playlist demandé (null si action n'est pas 'search').",
+              "Nom exact de l'artiste, de l'album ou de la playlist demandé (null uniquement si action n'est pas 'search').",
           },
           type: {
             type: ['string', 'null'],
             enum: ['artist', 'album', 'playlist', null],
             description:
-              "Type de recherche : 'artist', 'album' ou 'playlist' (null si action n'est pas 'search').",
+              "Type de recherche : 'artist' (artiste ou titre), 'album' ou 'playlist' (null si action n'est pas 'search').",
           },
         },
       },
@@ -89,7 +90,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       throw new AddonCollectError('auth', 'Jeton Home Assistant manquant.');
     }
 
-    const args = ((context as { arguments?: SpotifyArgs }).arguments ?? {}) as SpotifyArgs;
+    const rawContext = context as unknown as {
+      query?: SpotifyArgs;
+      arguments?: SpotifyArgs;
+      input?: SpotifyArgs;
+    };
+    const args: SpotifyArgs = rawContext.query ?? rawContext.arguments ?? rawContext.input ?? {};
+
     const action = args.action ?? 'play';
     const baseUrl = context.config.haUrl.replace(/\/$/, '');
     const url = `${baseUrl}/api/services/script/${encodeURIComponent(context.config.scriptId)}`;
