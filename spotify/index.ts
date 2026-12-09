@@ -16,13 +16,13 @@ type SpotifyArgs = {
   instanceRef?: string | null;
   action?: 'search' | 'play' | 'pause' | 'next';
   query?: string | null;
-  type?: 'artist' | 'album' | 'playlist' | null;
+  type?: 'artist' | 'album' | 'playlist' | 'track' | null;
 };
 
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.0.1',
+  version: '1.0.2',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
@@ -54,7 +54,6 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   tools: [
     {
       name: 'control',
-      query: true,
       description:
         'Contrôler Spotify : lancer un artiste, un album, une chanson ou une playlist, ou mettre en pause / reprendre / passer au morceau suivant.',
       parameters: {
@@ -72,13 +71,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           query: {
             type: ['string', 'null'],
             description:
-              "Nom exact de l'artiste, de l'album ou de la playlist demandé (null uniquement si action n'est pas 'search').",
+              "Nom exact de l'artiste, de l'album, du morceau ou de la playlist demandé (null uniquement si action n'est pas 'search').",
           },
           type: {
             type: ['string', 'null'],
-            enum: ['artist', 'album', 'playlist', null],
+            enum: ['artist', 'album', 'playlist', 'track', null],
             description:
-              "Type de recherche : 'artist' (artiste ou titre), 'album' ou 'playlist' (null si action n'est pas 'search').",
+              "Type de recherche : 'artist', 'album', 'playlist' ou 'track' (null uniquement si action n'est pas 'search').",
           },
         },
       },
@@ -94,8 +93,10 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       query?: SpotifyArgs;
       arguments?: SpotifyArgs;
       input?: SpotifyArgs;
+      args?: SpotifyArgs;
     };
-    const args: SpotifyArgs = rawContext.query ?? rawContext.arguments ?? rawContext.input ?? {};
+    const args: SpotifyArgs =
+      rawContext.query ?? rawContext.arguments ?? rawContext.input ?? rawContext.args ?? {};
 
     const action = args.action ?? 'play';
     const baseUrl = context.config.haUrl.replace(/\/$/, '');
