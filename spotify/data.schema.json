@@ -4,6 +4,6 @@
   "required": ["statusText", "lastAction"],
   "properties": {
     "statusText": { "type": "string" },
-    "lastAction": { "type": "string" }
+    "lastAction": { "type": ["string", "null"] }
   }
 }
