@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["statusText", "lastAction"],
+  "properties": {
+    "statusText": { "type": "string" },
+    "lastAction": { "type": "string" }
+  }
+}
