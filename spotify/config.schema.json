@@ -1,5 +1,4 @@
 {
-  "$schema": "http://json-schema.org",
   "type": "object",
   "additionalProperties": false,
   "required": ["haUrl", "scriptId"],
