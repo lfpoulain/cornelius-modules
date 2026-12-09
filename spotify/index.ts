@@ -78,7 +78,7 @@ async function collect(context: Context) {
       };
     }
     cleanedQuery = nettoyerDemande(rawQuery);
-    const rawType = typeof context.args?.mediaType === 'string' ? context.args.mediaType : 'artist';
+    const rawType = typeof context.args?.categorie === 'string' ? context.args.categorie : 'artist';
     payload.query = cleanedQuery;
     payload.type = ['artist', 'album', 'playlist', 'track'].includes(rawType)
       ? rawType
@@ -163,7 +163,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.4.0',
+  version: '1.4.2',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
@@ -197,10 +197,10 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       name: 'control',
       description:
         'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, ou contrôler la lecture (pause, play, suivant). ' +
-        'Exemples : « mets du Daft Punk » -> action="search", type="artist", query="Daft Punk" ; ' +
-        '« lance l’album Discovery » -> action="search", type="album", query="Discovery" ; ' +
-        '« joue Back in Black de AC/DC » -> action="search", type="track", query="Back in Black AC/DC" ; ' +
-        '« mets ma playlist Chill » -> action="search", type="playlist", query="Chill".',
+        'Exemples : « mets du Daft Punk » -> action="search", categorie="artist", query="Daft Punk" ; ' +
+        '« lance l’album Discovery » -> action="search", categorie="album", query="Discovery" ; ' +
+        '« joue Back in Black de AC/DC » -> action="search", categorie="track", query="Back in Black AC/DC" ; ' +
+        '« mets ma playlist Chill » -> action="search", categorie="playlist", query="Chill".',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -220,13 +220,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           type: 'string',
           enum: ['search', 'play', 'pause', 'next'],
           description:
-            "Choisir 'search' pour toute demande de musique/artiste/album/chanson/playlist. Choisir 'pause', 'play' ou 'next' uniquement pour les contrôles de lecture.",
+            'Action demandee : search pour lancer une musique, pause pour arreter, play pour reprendre, next pour suivant.',
         },
-        mediaType: {
+        categorie: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
           description:
-            "Choisir 'artist' si l'utilisateur demande un chanteur/groupe (« mets du Queen »), 'album' s'il demande un album, 'track' s'il demande une chanson précise (« joue Bohemian Rhapsody »), 'playlist' s'il demande une playlist.",
+            'Categorie de recherche : artist pour un chanteur ou groupe, album pour un album, track pour une chanson, playlist pour une playlist.',
         },
       },
     },
