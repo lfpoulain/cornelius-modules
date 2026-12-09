@@ -17,13 +17,19 @@ type SpotifyConfig = {
 type SpotifyData = {
   statusText: string;
   lastAction: string | null;
+  coverUrl: string | null;
+  nowPlaying: string | null;
 };
 
 type Context = AddonCollectContext<SpotifyConfig>;
 
+type SpotifyImage = { url?: string };
+
 type SpotifySearchItem = {
   name?: string;
   uri?: string;
+  images?: SpotifyImage[];
+  album?: { images?: SpotifyImage[] };
   artists?: Array<{ name?: string }>;
 };
 
@@ -39,6 +45,47 @@ function nettoyerDemande(query: string): string {
     '',
   );
   return (sansType || sansVerbe || texte).trim();
+}
+
+/** Récupère l'état en cours (titre + pochette) de l'entité SpotifyPlus dans Home Assistant. */
+async function getNowPlaying(
+  context: Context,
+  token: string,
+): Promise<{ coverUrl: string | null; nowPlaying: string | null }> {
+  const baseUrl = context.config.haUrl.replace(/\/$/, '');
+  const url = `${baseUrl}/api/states/${encodeURIComponent(context.config.entityId)}`;
+
+  try {
+    const response = await context.http.fetch({
+      url,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: context.signal,
+      timeoutMs: 5_000,
+      maxBytes: 64 * 1024,
+    });
+    if (response.status !== 200) return { coverUrl: null, nowPlaying: null };
+    const stateObj = response.json() as {
+      state?: string;
+      attributes?: {
+        media_title?: string;
+        media_artist?: string;
+        sp_nowplaying_image_url?: string;
+      };
+    };
+    const attr = stateObj?.attributes;
+    const cover =
+      typeof attr?.sp_nowplaying_image_url === 'string' &&
+      attr.sp_nowplaying_image_url.startsWith('https://')
+        ? attr.sp_nowplaying_image_url
+        : null;
+    const title = typeof attr?.media_title === 'string' ? attr.media_title : null;
+    const artist = typeof attr?.media_artist === 'string' ? attr.media_artist : null;
+    const nowPlaying = title ? (artist ? `${title} — ${artist}` : title) : null;
+    return { coverUrl: cover, nowPlaying };
+  } catch {
+    return { coverUrl: null, nowPlaying: null };
+  }
 }
 
 /** Appelle un service Home Assistant (avec retour optionnel). */
@@ -86,7 +133,6 @@ async function callHaService(
     return null;
   }
 }
-
 async function collect(context: Context) {
   const token = context.secret('haToken')?.trim();
   if (!token) {
@@ -99,11 +145,15 @@ async function collect(context: Context) {
   const rawAction = typeof context.args?.action === 'string' ? context.args.action : null;
   const rawQuery = typeof context.query === 'string' ? context.query.trim() : '';
 
+  // Actualisation de la carte ou clic sur « Tester » : lit l'état et la pochette en cours
   if (!rawAction && !rawQuery) {
+    const current = await getNowPlaying(context, token);
     return {
       data: {
-        statusText: 'Prêt : demandez un artiste, un album ou un titre sur Spotify.',
+        statusText: current.nowPlaying ?? 'Prêt : demandez un artiste, un album ou un titre.',
         lastAction: null,
+        coverUrl: current.coverUrl,
+        nowPlaying: current.nowPlaying,
       },
       source: { provider: 'spotifyplus', sourceId: context.config.entityId },
     };
@@ -113,14 +163,19 @@ async function collect(context: Context) {
     rawAction === 'pause' || rawAction === 'play' || rawAction === 'next' ? rawAction : 'search';
   const { entityId, deviceId } = context.config;
 
-  // 1. Contrôles simples (Pause, Lecture, Suivant)
   if (action === 'pause') {
     await callHaService(context, token, 'spotifyplus', 'player_media_pause', {
       entity_id: entityId,
       device_id: deviceId,
     });
+    const current = await getNowPlaying(context, token);
     return {
-      data: { statusText: 'Musique mise en pause sur Spotify.', lastAction: 'pause' },
+      data: {
+        statusText: 'Musique mise en pause sur Spotify.',
+        lastAction: 'pause',
+        coverUrl: current.coverUrl,
+        nowPlaying: current.nowPlaying,
+      },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
@@ -131,8 +186,14 @@ async function collect(context: Context) {
       device_id: deviceId,
       play: true,
     });
+    const current = await getNowPlaying(context, token);
     return {
-      data: { statusText: 'Lecture reprise sur Spotify.', lastAction: 'play' },
+      data: {
+        statusText: 'Lecture reprise sur Spotify.',
+        lastAction: 'play',
+        coverUrl: current.coverUrl,
+        nowPlaying: current.nowPlaying,
+      },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
@@ -142,18 +203,25 @@ async function collect(context: Context) {
       entity_id: entityId,
       device_id: deviceId,
     });
+    const current = await getNowPlaying(context, token);
     return {
-      data: { statusText: 'Passage au morceau suivant.', lastAction: 'next' },
+      data: {
+        statusText: 'Passage au morceau suivant.',
+        lastAction: 'next',
+        coverUrl: current.coverUrl,
+        nowPlaying: current.nowPlaying,
+      },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
 
-  // 2. Recherche et lancement (Artiste, Album, Playlist, Morceau)
   if (!rawQuery) {
     return {
       data: {
         statusText: "Précise le nom de l'artiste, de l'album, du morceau ou de la playlist.",
         lastAction: 'error',
+        coverUrl: null,
+        nowPlaying: null,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -199,8 +267,12 @@ async function collect(context: Context) {
       `Aucun résultat trouvé sur Spotify pour « ${cleanedQuery} ».`,
     );
   }
+
   const foundName = found.name ?? cleanedQuery;
   const artistName = found.artists?.[0]?.name;
+  const rawImage = found.images?.[0]?.url ?? found.album?.images?.[0]?.url ?? null;
+  const coverUrl =
+    typeof rawImage === 'string' && rawImage.startsWith('https://') ? rawImage : null;
 
   if (category === 'track') {
     await callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
@@ -217,24 +289,29 @@ async function collect(context: Context) {
   }
 
   let statusText = `Lecture de ${foundName} lancée sur Spotify.`;
+  let nowPlaying = foundName;
   if (category === 'artist') {
     statusText = `Lecture de l'artiste ${foundName} lancée sur Spotify.`;
   } else if (category === 'album') {
     statusText = artistName
       ? `Lecture de l'album ${foundName} de ${artistName} lancée sur Spotify.`
       : `Lecture de l'album ${foundName} lancée sur Spotify.`;
+    nowPlaying = artistName ? `${foundName} — ${artistName}` : foundName;
   } else if (category === 'playlist') {
     statusText = `Lecture de la playlist ${foundName} lancée sur Spotify.`;
   } else if (category === 'track') {
     statusText = artistName
       ? `Lecture du titre ${foundName} de ${artistName} lancée sur Spotify.`
       : `Lecture du titre ${foundName} lancée sur Spotify.`;
+    nowPlaying = artistName ? `${foundName} — ${artistName}` : foundName;
   }
 
   return {
     data: {
       statusText,
       lastAction: 'search',
+      coverUrl,
+      nowPlaying,
     },
     source: { provider: 'spotifyplus', sourceId: entityId },
   };
@@ -245,15 +322,11 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
   if (!data) throw new Error('Aucune donnée Spotify.');
   return {
     title: 'Spotify',
-    primaryValue: data.statusText,
-    subtitle: data.lastAction ? 'Contrôle vocal Spotify' : 'Prêt : demandez une musique',
+    primaryValue: data.nowPlaying ?? data.statusText,
+    subtitle: data.lastAction ? data.statusText : 'En cours sur Spotify',
     description: null,
-    items: [
-      {
-        label: 'Statut',
-        value: data.statusText,
-      },
-    ],
+    imageUrl: data.coverUrl,
+    items: [],
     summary: data.statusText,
     sources: ['spotify'],
   };
@@ -262,7 +335,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '2.0.0',
+  version: '2.1.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via SpotifyPlus)',
   display: {
@@ -291,7 +364,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   },
   dataVersion: 1,
   dataSchema,
-  freshMs: 5_000,
+  freshMs: 15_000,
   tools: [
     {
       name: 'control',
@@ -339,8 +412,9 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       return {
         layout: 'metric',
         title: 'Spotify',
-        value: data.statusText,
-        subtitle: 'Home Assistant',
+        value: data.nowPlaying ?? data.statusText,
+        subtitle: 'En cours sur Spotify',
+        imageUrl: data.coverUrl,
         items: [],
       };
     },
