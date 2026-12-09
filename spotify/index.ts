@@ -39,15 +39,12 @@ async function collect(context: Context) {
     );
   }
 
-  const args = (context.args ?? {}) as {
-    action?: 'search' | 'play' | 'pause' | 'next';
-    query?: string | null;
-    type?: 'artist' | 'album' | 'playlist' | 'track' | null;
-  };
+  const rawAction = typeof context.args?.action === 'string' ? context.args.action : null;
+  const rawQuery = typeof context.query === 'string' ? context.query.trim() : '';
 
-  // Lors du clic sur « Tester » dans l'administration, aucun argument vocal n'est envoyé :
-  // on renvoie un état prêt sans déclencher la musique.
-  if (!args.action) {
+  // Lors du clic sur « Tester » ou de l'affichage initial de la carte :
+  // ni action ni recherche vocale n'ont été demandées.
+  if (!rawAction && !rawQuery) {
     return {
       data: {
         statusText: 'Prêt : demandez un artiste, un album ou un titre sur Spotify.',
@@ -57,7 +54,9 @@ async function collect(context: Context) {
     };
   }
 
-  const action = args.action;
+  const action =
+    rawAction === 'pause' || rawAction === 'play' || rawAction === 'next' ? rawAction : 'search';
+
   const baseUrl = context.config.haUrl.replace(/\/$/, '');
   const url = `${baseUrl}/api/services/script/${encodeURIComponent(context.config.scriptId)}`;
 
@@ -65,7 +64,7 @@ async function collect(context: Context) {
   let cleanedQuery = '';
 
   if (action === 'search') {
-    if (!args.query) {
+    if (!rawQuery) {
       return {
         data: {
           statusText: "Précise le nom de l'artiste, de l'album, du morceau ou de la playlist.",
@@ -74,9 +73,12 @@ async function collect(context: Context) {
         source: { provider: 'home-assistant', sourceId: context.config.scriptId },
       };
     }
-    cleanedQuery = nettoyerDemande(args.query);
+    cleanedQuery = nettoyerDemande(rawQuery);
+    const rawType = typeof context.args?.type === 'string' ? context.args.type : 'artist';
     payload.query = cleanedQuery;
-    payload.type = args.type ?? 'artist';
+    payload.type = ['artist', 'album', 'playlist', 'track'].includes(rawType)
+      ? rawType
+      : 'artist';
   }
 
   const response = await context.http.fetch({
@@ -142,7 +144,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.1.0',
+  version: '1.2.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
@@ -175,30 +177,31 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
     {
       name: 'control',
       description:
-        'Contrôler Spotify : lancer un artiste, un album, un morceau ou une playlist, ou mettre en pause / reprendre / passer au morceau suivant.',
+        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist (« mets Daft Punk », « lance Black in Black »), ou contrôler la lecture (pause, play, suivant).',
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['instanceRef', 'action', 'query', 'type'],
+        required: ['instanceRef', 'query'],
         properties: {
           instanceRef: { type: ['string', 'null'] },
-          action: {
-            type: 'string',
-            enum: ['search', 'play', 'pause', 'next'],
-            description:
-              "Action à exécuter : 'search' pour lancer un artiste/album/chanson/playlist, 'play' pour reprendre la lecture en cours, 'pause' pour arrêter, 'next' pour suivant.",
-          },
           query: {
-            type: ['string', 'null'],
+            type: 'string',
             description:
-              "Nom exact de l'artiste, de l'album, du morceau ou de la playlist demandé (null uniquement si action n'est pas 'search').",
+              "Le nom exact de l'artiste, de l'album, du morceau ou de la playlist demandé (mettre 'pause', 'play' ou 'next' pour les contrôles simples).",
           },
-          type: {
-            type: ['string', 'null'],
-            enum: ['artist', 'album', 'playlist', 'track', null],
-            description:
-              "Type de recherche : 'artist', 'album', 'playlist' ou 'track' (null uniquement si action n'est pas 'search').",
-          },
+        },
+      },
+      query: { maxLength: 100 },
+      arguments: {
+        action: {
+          type: 'string',
+          description:
+            "Action : 'search' pour lancer un artiste/album/chanson/playlist, 'pause' pour mettre en pause, 'play' pour reprendre la lecture, 'next' pour passer au morceau suivant.",
+        },
+        type: {
+          type: 'string',
+          description:
+            "Type de recherche quand action vaut 'search' : 'artist', 'album', 'playlist' ou 'track'.",
         },
       },
     },
