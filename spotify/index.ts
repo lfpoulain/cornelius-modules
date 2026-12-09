@@ -115,19 +115,24 @@ async function collect(context: Context) {
   let haMessage: string | null = null;
   try {
     const body = response.json() as {
-      response?: Record<string, { reponse_vocale?: unknown }>;
-      service_response?: { reponse_vocale?: unknown };
+      response?: Record<string, { message?: unknown; reponse_vocale?: { message?: unknown } }>;
+      service_response?: { message?: unknown; reponse_vocale?: { message?: unknown } };
     };
-    const fromResponse = body?.response?.[scriptKey]?.reponse_vocale;
-    const fromServiceResponse = body?.service_response?.reponse_vocale;
-    if (typeof fromResponse === 'string') {
-      haMessage = fromResponse;
-    } else if (typeof fromServiceResponse === 'string') {
-      haMessage = fromServiceResponse;
+    const resScript = body?.response?.[scriptKey];
+    const resService = body?.service_response;
+    const candidate =
+      resScript?.message ??
+      resScript?.reponse_vocale?.message ??
+      resService?.message ??
+      resService?.reponse_vocale?.message;
+
+    if (typeof candidate === 'string') {
+      haMessage = candidate;
     }
   } catch {
     haMessage = null;
   }
+
 
   let statusText = haMessage ?? 'Commande Spotify exécutée.';
   if (!haMessage) {
