@@ -1,17 +1,22 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["haUrl", "scriptId"],
+  "required": ["haUrl", "entityId", "deviceId"],
   "properties": {
     "haUrl": {
       "type": "string",
       "title": "URL de Home Assistant",
       "default": "http://127.0.0.1:8123"
     },
-    "scriptId": {
+    "entityId": {
       "type": "string",
-      "title": "Identifiant du script HA (sans 'script.')",
-      "default": "piloter_spotify"
+      "title": "Entité SpotifyPlus dans Home Assistant",
+      "default": "media_player.spotify_cyril"
+    },
+    "deviceId": {
+      "type": "string",
+      "title": "Nom de l'appareil Spotify (device_id)",
+      "default": "Mac mini de cyril"
     }
   }
 }
