@@ -195,11 +195,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       arguments: {
         action: {
           type: 'string',
+          enum: ['search', 'play', 'pause', 'next'],
           description:
             "Action : 'search' pour lancer un artiste/album/chanson/playlist, 'pause' pour mettre en pause, 'play' pour reprendre la lecture, 'next' pour passer au morceau suivant.",
         },
         type: {
           type: 'string',
+          enum: ['artist', 'album', 'playlist', 'track'],
           description:
             "Type de recherche quand action vaut 'search' : 'artist', 'album', 'playlist' ou 'track'.",
         },
