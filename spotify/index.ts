@@ -15,8 +15,8 @@ type SpotifyData = {
 type SpotifyArgs = {
   instanceRef?: string | null;
   action?: 'search' | 'play' | 'pause' | 'next';
-  query?: string;
-  type?: 'artist' | 'album' | 'playlist';
+  query?: string | null;
+  type?: 'artist' | 'album' | 'playlist' | null;
 };
 
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
@@ -59,7 +59,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       parameters: {
         type: 'object',
         additionalProperties: false,
-        required: ['instanceRef', 'action'],
+        required: ['instanceRef', 'action', 'query', 'type'],
         properties: {
           instanceRef: { type: ['string', 'null'] },
           action: {
@@ -69,14 +69,15 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
               "Action à exécuter : 'search' pour lancer un artiste/album/playlist, 'play' pour reprendre, 'pause' pour arrêter, 'next' pour suivant.",
           },
           query: {
-            type: 'string',
+            type: ['string', 'null'],
             description:
-              "Nom exact de l'artiste, de l'album ou de la playlist demandé (obligatoire si action = 'search').",
+              "Nom exact de l'artiste, de l'album ou de la playlist demandé (null si action n'est pas 'search').",
           },
           type: {
-            type: 'string',
-            enum: ['artist', 'album', 'playlist'],
-            description: "Type de recherche : 'artist', 'album' ou 'playlist' (défaut : 'artist').",
+            type: ['string', 'null'],
+            enum: ['artist', 'album', 'playlist', null],
+            description:
+              "Type de recherche : 'artist', 'album' ou 'playlist' (null si action n'est pas 'search').",
           },
         },
       },
