@@ -20,14 +20,18 @@ type SpotifyData = {
 
 type Context = AddonCollectContext<SpotifyConfig>;
 
-/** Nettoie la demande vocale si le modèle transmet le verbe avec le titre/artiste. */
+/** Nettoie la demande vocale pour ne garder que le nom pur à chercher sur Spotify. */
 function nettoyerDemande(query: string): string {
   const texte = query.replace(/\s+/gu, ' ').trim();
   const sansVerbe = texte.replace(
-    /^(?:fais(?:-moi)? jouer|joue(?:r|-moi)?|mets?(?:-moi)?|mettre|lance(?:r|-moi)?|écoute(?:r)?|ouvre|allume|démarre|passe(?:-moi)?)\s+(?:(?:la chanson|le titre|l'album|la playlist|la musique)(?:\s+de)?\s+)?/iu,
+    /^(?:fais(?:-moi)? jouer|joue(?:r|-moi)?|mets?(?:-moi)?|mettre|lance(?:r|-moi)?|écoute(?:r)?|ouvre|allume|démarre|passe(?:-moi)?)\s+/iu,
     '',
   );
-  return sansVerbe || texte;
+  const sansType = sansVerbe.replace(
+    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|playlist|la musique|du|de la|des|le|la|les)\s+/iu,
+    '',
+  );
+  return (sansType || sansVerbe || texte).trim();
 }
 
 async function collect(context: Context) {
@@ -58,7 +62,7 @@ async function collect(context: Context) {
     rawAction === 'pause' || rawAction === 'play' || rawAction === 'next' ? rawAction : 'search';
 
   const baseUrl = context.config.haUrl.replace(/\/$/, '');
-  const url = `${baseUrl}/api/services/script/${encodeURIComponent(context.config.scriptId)}`;
+  const url = `${baseUrl}/api/services/script/${encodeURIComponent(context.config.scriptId)}?return_response`;
 
   const payload: Record<string, string> = { action };
   let cleanedQuery = '';
@@ -90,8 +94,8 @@ async function collect(context: Context) {
     },
     body: JSON.stringify(payload),
     signal: context.signal,
-    timeoutMs: 8000,
-    maxBytes: 32 * 1024,
+    timeoutMs: 10_000,
+    maxBytes: 64 * 1024,
   });
 
   if (response.status === 401 || response.status === 403) {
@@ -107,15 +111,30 @@ async function collect(context: Context) {
     throw new AddonCollectError('upstream', `Erreur Home Assistant (${response.status}).`);
   }
 
-  let statusText = 'Commande Spotify exécutée.';
-  if (action === 'search') {
-    statusText = `Lecture de ${cleanedQuery} lancée sur Spotify.`;
-  } else if (action === 'pause') {
-    statusText = 'Musique mise en pause.';
-  } else if (action === 'play') {
-    statusText = 'Lecture reprise sur Spotify.';
-  } else if (action === 'next') {
-    statusText = 'Passage au morceau suivant.';
+  // Extraction de la réponse exacte renvoyée par Home Assistant (service_response.reponse_vocale)
+  let haMessage: string | null = null;
+  try {
+    const body = response.json() as {
+      service_response?: { reponse_vocale?: unknown };
+    };
+    if (typeof body?.service_response?.reponse_vocale === 'string') {
+      haMessage = body.service_response.reponse_vocale;
+    }
+  } catch {
+    haMessage = null;
+  }
+
+  let statusText = haMessage ?? 'Commande Spotify exécutée.';
+  if (!haMessage) {
+    if (action === 'search') {
+      statusText = `Lecture de ${cleanedQuery} lancée sur Spotify.`;
+    } else if (action === 'pause') {
+      statusText = 'Musique mise en pause.';
+    } else if (action === 'play') {
+      statusText = 'Lecture reprise sur Spotify.';
+    } else if (action === 'next') {
+      statusText = 'Passage au morceau suivant.';
+    }
   }
 
   return {
@@ -144,7 +163,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.2.0',
+  version: '1.4.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
@@ -177,7 +196,11 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
     {
       name: 'control',
       description:
-        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist (« mets Daft Punk », « lance Black in Black »), ou contrôler la lecture (pause, play, suivant).',
+        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, ou contrôler la lecture (pause, play, suivant). ' +
+        'Exemples : « mets du Daft Punk » -> action="search", type="artist", query="Daft Punk" ; ' +
+        '« lance l’album Discovery » -> action="search", type="album", query="Discovery" ; ' +
+        '« joue Back in Black de AC/DC » -> action="search", type="track", query="Back in Black AC/DC" ; ' +
+        '« mets ma playlist Chill » -> action="search", type="playlist", query="Chill".',
       parameters: {
         type: 'object',
         additionalProperties: false,
@@ -187,7 +210,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           query: {
             type: 'string',
             description:
-              "Le nom exact de l'artiste, de l'album, du morceau ou de la playlist demandé (mettre 'pause', 'play' ou 'next' pour les contrôles simples).",
+              "Uniquement le nom propre de l'artiste, de l'album, du morceau (avec l'artiste si précisé) ou de la playlist, SANS aucun mot inutile comme 'album', 'chanson', 'de', 'par'. Pour pause/play/next, mettre 'pause', 'play' ou 'next'.",
           },
         },
       },
@@ -197,13 +220,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           type: 'string',
           enum: ['search', 'play', 'pause', 'next'],
           description:
-            "Action : 'search' pour lancer un artiste/album/chanson/playlist, 'pause' pour mettre en pause, 'play' pour reprendre la lecture, 'next' pour passer au morceau suivant.",
+            "Choisir 'search' pour toute demande de musique/artiste/album/chanson/playlist. Choisir 'pause', 'play' ou 'next' uniquement pour les contrôles de lecture.",
         },
         type: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
           description:
-            "Type de recherche quand action vaut 'search' : 'artist', 'album', 'playlist' ou 'track'.",
+            "Choisir 'artist' si l'utilisateur demande un chanteur/groupe (« mets du Queen »), 'album' s'il demande un album, 'track' s'il demande une chanson précise (« joue Bohemian Rhapsody »), 'playlist' s'il demande une playlist.",
         },
       },
     },
