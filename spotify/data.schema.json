@@ -1,9 +1,11 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["statusText", "lastAction"],
+  "required": ["statusText", "lastAction", "coverUrl", "nowPlaying"],
   "properties": {
     "statusText": { "type": "string" },
-    "lastAction": { "type": ["string", "null"] }
+    "lastAction": { "type": ["string", "null"] },
+    "coverUrl": { "type": ["string", "null"] },
+    "nowPlaying": { "type": ["string", "null"] }
   }
 }
