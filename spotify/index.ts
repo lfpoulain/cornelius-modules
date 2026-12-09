@@ -47,11 +47,10 @@ async function collect(context: Context) {
   const rawQuery = typeof context.query === 'string' ? context.query.trim() : '';
 
   // Lors du clic sur « Tester » ou de l'affichage initial de la carte :
-  // ni action ni recherche vocale n'ont été demandées.
   if (!rawAction && !rawQuery) {
     return {
       data: {
-        statusText: 'Prêt : demandez un artiste, un album ou un titre sur Spotify.',
+        statusText: 'Prêt : demandez un artiste, un album ou un titre.',
         lastAction: null,
       },
       source: { provider: 'home-assistant', sourceId: context.config.scriptId },
@@ -62,6 +61,7 @@ async function collect(context: Context) {
     rawAction === 'pause' || rawAction === 'play' || rawAction === 'next' ? rawAction : 'search';
 
   const baseUrl = context.config.haUrl.replace(/\/$/, '');
+  const scriptKey = `script.${context.config.scriptId}`;
   const url = `${baseUrl}/api/services/script/${encodeURIComponent(context.config.scriptId)}?return_response`;
 
   const payload: Record<string, string> = { action };
@@ -111,14 +111,19 @@ async function collect(context: Context) {
     throw new AddonCollectError('upstream', `Erreur Home Assistant (${response.status}).`);
   }
 
-  // Extraction de la réponse exacte renvoyée par Home Assistant (service_response.reponse_vocale)
+  // Extraction de la réponse exacte renvoyée par l'API REST de Home Assistant (?return_response)
   let haMessage: string | null = null;
   try {
     const body = response.json() as {
+      response?: Record<string, { reponse_vocale?: unknown }>;
       service_response?: { reponse_vocale?: unknown };
     };
-    if (typeof body?.service_response?.reponse_vocale === 'string') {
-      haMessage = body.service_response.reponse_vocale;
+    const fromResponse = body?.response?.[scriptKey]?.reponse_vocale;
+    const fromServiceResponse = body?.service_response?.reponse_vocale;
+    if (typeof fromResponse === 'string') {
+      haMessage = fromResponse;
+    } else if (typeof fromServiceResponse === 'string') {
+      haMessage = fromServiceResponse;
     }
   } catch {
     haMessage = null;
@@ -154,7 +159,12 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
     primaryValue: data.statusText,
     subtitle: data.lastAction ? 'Contrôle vocal Spotify' : 'Prêt : demandez une musique',
     description: null,
-    items: [],
+    items: [
+      {
+        label: 'Action',
+        value: data.statusText,
+      },
+    ],
     summary: data.statusText,
     sources: ['spotify'],
   };
@@ -163,7 +173,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '1.4.2',
+  version: '1.5.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via Home Assistant)',
   display: {
