@@ -57,7 +57,7 @@ function nettoyerDemande(query: string): string {
 /** Calcule le pourcentage de volume cible (0 à 100) selon la demande vocale et le volume actuel. */
 function calculerVolumeCible(query: string, currentVolume: number | null): number {
   const match = query.match(/(\d{1,3})/);
-  if (match) {
+  if (match?.[1]) {
     const val = Number.parseInt(match[1], 10);
     return Math.max(0, Math.min(100, val));
   }
@@ -361,11 +361,12 @@ async function collect(context: Context) {
     track: 'search_tracks',
   };
 
+  const serviceName = searchServiceMap[category] ?? 'search_artists';
   const searchResponse = (await callHaService(
     context,
     token,
     'spotifyplus',
-    searchServiceMap[category],
+    serviceName,
     {
       entity_id: entityId,
       criteria: cleanedQuery,
@@ -377,7 +378,7 @@ async function collect(context: Context) {
     response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
   } | null;
 
-  const serviceKey = `spotifyplus.${searchServiceMap[category]}`;
+  const serviceKey = `spotifyplus.${serviceName}`;
   const items =
     searchResponse?.service_response?.result?.items ??
     searchResponse?.response?.[serviceKey]?.result?.items ??
