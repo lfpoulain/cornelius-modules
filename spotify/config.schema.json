@@ -6,17 +6,20 @@
     "haUrl": {
       "type": "string",
       "title": "URL de Home Assistant",
+      "description": "Adresse locale ou distante de votre serveur Home Assistant (ex. http://127.0.0.1:8123).",
       "default": "http://127.0.0.1:8123"
     },
     "entityId": {
       "type": "string",
-      "title": "Entité SpotifyPlus dans Home Assistant",
-      "default": "media_player.spotify_cyril"
+      "title": "Entité SpotifyPlus",
+      "description": "Identifiant de votre lecteur SpotifyPlus dans Home Assistant (ex. media_player.spotify_utilisateur).",
+      "default": "media_player.spotify"
     },
     "deviceId": {
       "type": "string",
-      "title": "Nom de l'appareil Spotify (device_id)",
-      "default": "Mac mini de cyril"
+      "title": "Appareil de lecture par défaut (device_id)",
+      "description": "Nom exact ou identifiant de votre enceinte ou ordinateur Spotify Connect.",
+      "default": ""
     }
   }
 }
