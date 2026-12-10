@@ -1,11 +1,13 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["statusText", "lastAction", "coverUrl", "nowPlaying"],
+  "required": ["statusText", "lastAction", "trackTitle", "artist", "album", "activeDevice"],
   "properties": {
     "statusText": { "type": "string" },
     "lastAction": { "type": ["string", "null"] },
-    "coverUrl": { "type": ["string", "null"] },
-    "nowPlaying": { "type": ["string", "null"] }
+    "trackTitle": { "type": ["string", "null"] },
+    "artist": { "type": ["string", "null"] },
+    "album": { "type": ["string", "null"] },
+    "activeDevice": { "type": ["string", "null"] }
   }
 }
