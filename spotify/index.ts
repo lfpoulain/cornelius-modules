@@ -502,8 +502,8 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   configSchema,
   configDefaults: {
     haUrl: 'http://127.0.0.1:8123',
-    entityId: 'media_player.spotify_cyril',
-    deviceId: 'Mac mini de cyril',
+    entityId: 'media_player.spotify',
+    deviceId: '',
   },
   dataVersion: 1,
   dataSchema,
