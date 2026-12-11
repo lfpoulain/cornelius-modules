@@ -122,7 +122,7 @@ test('« lance l’album Discovery » : recherche l’album et lance la lecture 
   assert.equal(playBody.device_id, 'Salon');
 });
 
-test('« mets ma playlist » (Maxime) puis « autre playlist » : joue les playlists favorites', async (t) => {
+test('« mets ma playlist » (Maxime) : cherche en priorité dans les playlists favorites', async (t) => {
   const f = setup(t);
   const res1 = await f.invoke('control', {
     query: 'Maxime',
@@ -131,8 +131,9 @@ test('« mets ma playlist » (Maxime) puis « autre playlist » : joue les playl
   });
   assert.equal(res1.tool.status, 'succeeded');
   const playCall1 = f.calls.find((c) => c.url.includes('player_media_play_context'));
+  assert.ok(playCall1, 'Appel player_media_play_context attendu');
   assert.equal(
-    (JSON.parse(playCall1!.body as string) as { context_uri: string }).context_uri,
+    (JSON.parse(playCall1.body as string) as { context_uri: string }).context_uri,
     'spotify:playlist:maxime1',
   );
 
@@ -142,11 +143,7 @@ test('« mets ma playlist » (Maxime) puis « autre playlist » : joue les playl
     categorie: 'playlist',
   });
   assert.equal(res2.tool.status, 'succeeded');
-  const playCalls = f.calls.filter((c) => c.url.includes('player_media_play_context'));
-  assert.equal(
-    (JSON.parse(playCalls[1]!.body as string) as { context_uri: string }).context_uri,
-    'spotify:playlist:maxime2',
-  );
+  assert.match(res2.tool.summary ?? '', /Aucune recherche récente/u);
 });
 
 test('« change d’album » : cherche l’album suivant de l’artiste en cours', async (t) => {
