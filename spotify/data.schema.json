@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "statusText",
+    "lastAction",
+    "trackTitle",
+    "artist",
+    "album",
+    "activeDevice",
+    "lastQuery",
+    "lastCategory",
+    "lastArtist",
+    "resultIndex"
+  ],
+  "properties": {
+    "statusText": { "type": "string" },
+    "lastAction": { "type": ["string", "null"] },
+    "trackTitle": { "type": ["string", "null"] },
+    "artist": { "type": ["string", "null"] },
+    "album": { "type": ["string", "null"] },
+    "activeDevice": { "type": ["string", "null"] },
+    "lastQuery": { "type": ["string", "null"] },
+    "lastCategory": { "type": ["string", "null"] },
+    "lastArtist": { "type": ["string", "null"] },
+    "resultIndex": { "type": "number" }
+  }
+}

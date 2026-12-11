@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["haUrl", "entityId", "devices"],
+  "properties": {
+    "haUrl": {
+      "type": "string",
+      "title": "URL de Home Assistant",
+      "description": "Adresse locale ou distante de votre serveur Home Assistant (ex. http://127.0.0.1:8123).",
+      "default": "http://127.0.0.1:8123"
+    },
+    "entityId": {
+      "type": "string",
+      "title": "Entité SpotifyPlus",
+      "description": "Identifiant de votre lecteur SpotifyPlus dans Home Assistant (ex. media_player.spotify_utilisateur).",
+      "default": "media_player.spotify"
+    },
+    "devices": {
+      "type": "array",
+      "title": "Appareils de lecture",
+      "description": "Liste de vos enceintes ou ordinateurs Spotify Connect (le premier est utilisé par défaut).",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "deviceId"],
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Nom vocal (ex. Salon, Mac mini, Téléphone)"
+          },
+          "deviceId": {
+            "type": "string",
+            "title": "Nom ou ID exact dans Spotify Connect"
+          }
+        }
+      },
+      "default": [
+        {
+          "label": "Principal",
+          "deviceId": ""
+        }
+      ]
+    }
+  }
+}
