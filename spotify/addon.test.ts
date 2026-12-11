@@ -6,7 +6,10 @@ import addon from './index.js';
 const mockConfig = {
   haUrl: 'http://127.0.0.1:8123',
   entityId: 'media_player.spotify_test',
-  deviceId: 'Salon',
+  devices: [
+    { label: 'Salon', deviceId: 'Salon' },
+    { label: 'Mac mini', deviceId: 'Mac mini' },
+  ],
 };
 
 const mockState = {
