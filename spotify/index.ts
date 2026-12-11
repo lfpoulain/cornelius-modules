@@ -21,6 +21,10 @@ type SpotifyData = {
   artist: string | null;
   album: string | null;
   activeDevice: string | null;
+  lastQuery: string | null;
+  lastCategory: string | null;
+  lastArtist: string | null;
+  resultIndex: number;
 };
 
 type Context = AddonCollectContext<SpotifyConfig>;
@@ -190,6 +194,12 @@ async function collect(context: Context) {
     );
   }
 
+  const prev = (context as { previous?: { data?: Partial<SpotifyData> } }).previous?.data;
+  const prevQuery = typeof prev?.lastQuery === 'string' ? prev.lastQuery : null;
+  const prevCategory = typeof prev?.lastCategory === 'string' ? prev.lastCategory : 'playlist';
+  const prevArtist = typeof prev?.lastArtist === 'string' ? prev.lastArtist : null;
+  const prevIndex = typeof prev?.resultIndex === 'number' ? prev.resultIndex : 0;
+
   const rawAction = typeof context.args?.action === 'string' ? context.args.action : null;
   const rawQuery = typeof context.query === 'string' ? context.query.trim() : '';
 
@@ -204,12 +214,16 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: context.config.entityId },
     };
   }
 
-  const validActions = ['search', 'play', 'pause', 'next', 'previous', 'volume', 'info'];
+  const validActions = ['search', 'another', 'play', 'pause', 'next', 'previous', 'volume', 'info'];
   const action = rawAction && validActions.includes(rawAction) ? rawAction : 'search';
   const { entityId, deviceId } = context.config;
 
@@ -231,6 +245,10 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -253,6 +271,10 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -273,6 +295,10 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -293,6 +319,10 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -312,6 +342,10 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
@@ -331,28 +365,70 @@ async function collect(context: Context) {
         artist: current.artist,
         album: current.album,
         activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
-  // 4. Recherche et lancement (Artiste, Album, Playlist, Morceau)
-  if (!rawQuery) {
+  // 4. Recherche et lancement (ou changement d'album/playlist avec 'another')
+  const isAnother = action === 'another';
+  const rawType = typeof context.args?.categorie === 'string' ? context.args.categorie : null;
+
+  let category =
+    rawType && ['artist', 'album', 'playlist', 'track'].includes(rawType)
+      ? rawType
+      : isAnother
+        ? prevCategory
+        : 'artist';
+
+  let cleanedQuery: string | null = null;
+  let rememberedArtist: string | null = prevArtist;
+
+  if (isAnother) {
+    // Si l'utilisateur demande « change d'album » ou « autre album », on garde l'artiste en cours
+    if (category === 'album' || /album/iu.test(rawQuery)) {
+      category = 'album';
+      const liveNow = await getNowPlaying(context, token);
+      const targetArtist = liveNow.artist ?? prevArtist ?? prevQuery;
+      cleanedQuery = targetArtist;
+      rememberedArtist = targetArtist;
+    } else if (category === 'playlist' || /playlist/iu.test(rawQuery)) {
+      category = 'playlist';
+      cleanedQuery = prevQuery;
+    } else {
+      cleanedQuery = prevQuery ?? prevArtist;
+    }
+  } else {
+    cleanedQuery = rawQuery ? nettoyerDemande(rawQuery) : null;
+  }
+
+  if (!cleanedQuery) {
     return {
       data: {
-        statusText: "Précise le nom de l'artiste, de l'album, du morceau ou de la playlist.",
+        statusText: isAnother
+          ? "Aucune recherche récente à changer : demande d'abord une playlist, un album ou un artiste."
+          : "Précise le nom de l'artiste, de l'album, du morceau ou de la playlist.",
         lastAction: 'error',
         trackTitle: null,
         artist: null,
         album: null,
         activeDevice: deviceId,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: prevArtist,
+        resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
 
-  const cleanedQuery = nettoyerDemande(rawQuery);
-  const rawType = typeof context.args?.categorie === 'string' ? context.args.categorie : 'artist';
-  const category = ['artist', 'album', 'playlist', 'track'].includes(rawType) ? rawType : 'artist';
+  const sameTopic =
+    isAnother && cleanedQuery === prevQuery && category === prevCategory;
+  const targetIndex = sameTopic ? prevIndex + 1 : isAnother ? 1 : 0;
+  const searchLimit = isAnother ? Math.min(20, targetIndex + 5) : 1;
 
   const searchServiceMap: Record<string, string> = {
     artist: 'search_artists',
@@ -362,6 +438,7 @@ async function collect(context: Context) {
   };
 
   const serviceName = searchServiceMap[category] ?? 'search_artists';
+
   const searchResponse = (await callHaService(
     context,
     token,
@@ -370,7 +447,7 @@ async function collect(context: Context) {
     {
       entity_id: entityId,
       criteria: cleanedQuery,
-      limit: 1,
+      limit: searchLimit,
     },
     true,
   )) as {
@@ -384,63 +461,14 @@ async function collect(context: Context) {
     searchResponse?.response?.[serviceKey]?.result?.items ??
     [];
 
-  const found = items[0];
-  if (!found?.uri) {
+  if (items.length === 0) {
     throw new AddonCollectError(
       'not_found',
       `Aucun résultat trouvé sur Spotify pour « ${cleanedQuery} ».`,
     );
   }
 
-  const foundName = found.name ?? cleanedQuery;
-  const artistName = found.artists?.[0]?.name ?? null;
-  const albumName = category === 'album' ? foundName : (found.album?.name ?? null);
-
-  if (category === 'track') {
-    await callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
-      entity_id: entityId,
-      device_id: deviceId,
-      uris: found.uri,
-    });
-  } else {
-    await callHaService(context, token, 'spotifyplus', 'player_media_play_context', {
-      entity_id: entityId,
-      device_id: deviceId,
-      context_uri: found.uri,
-    });
-  }
-
-  let statusText = `Lecture de ${foundName} lancée sur Spotify.`;
-  if (category === 'artist') {
-    statusText = `Lecture de l'artiste ${foundName} lancée sur Spotify.`;
-  } else if (category === 'album') {
-    statusText = artistName
-      ? `Lecture de l'album ${foundName} de ${artistName} lancée sur Spotify.`
-      : `Lecture de l'album ${foundName} lancée sur Spotify.`;
-  } else if (category === 'playlist') {
-    statusText = `Lecture de la playlist ${foundName} lancée sur Spotify.`;
-  } else if (category === 'track') {
-    statusText = artistName
-      ? `Lecture du titre ${foundName} de ${artistName} lancée sur Spotify.`
-      : `Lecture du titre ${foundName} lancée sur Spotify.`;
-  }
-
-  const current = await getNowPlaying(context, token);
-
-  return {
-    data: {
-      statusText,
-      lastAction: 'search',
-      trackTitle: current.trackTitle ?? foundName,
-      artist: current.artist ?? artistName ?? (category === 'artist' ? foundName : null),
-      album: current.album ?? albumName,
-      activeDevice: current.activeDevice ?? deviceId,
-    },
-    source: { provider: 'spotifyplus', sourceId: entityId },
-  };
-}
-
-function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
+  const effectiveIndex = targetIndex ): AddonPresentation {
   const data = snapshot.data;
   if (!data) throw new Error('Aucune donnée Spotify.');
 
@@ -469,7 +497,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '2.3.0',
+  version: '2.4.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via SpotifyPlus)',
   display: {
@@ -488,6 +516,8 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       'son',
       'précédent',
       'titre',
+      'autre',
+      'change',
     ],
     example: { label: 'Spotify Salon', ref: 'spotify' },
     spoken: { head: 'la musique', repeats: ['spotify', 'musique'] },
@@ -515,12 +545,12 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
     {
       name: 'control',
       description:
-        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, contrôler la lecture (pause, play, suivant, précédent), régler le volume, ou dire quelle chanson passe actuellement. ' +
+        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, changer de playlist ou d’album en gardant le thème ou l’artiste, contrôler la lecture (pause, play, suivant, précédent), régler le volume, ou dire quelle chanson passe actuellement. ' +
         'Exemples : « mets du Daft Punk » -> action="search", categorie="artist", query="Daft Punk" ; ' +
         '« lance l’album Discovery » -> action="search", categorie="album", query="Discovery" ; ' +
-        '« joue Back in Black de AC/DC » -> action="search", categorie="track", query="Back in Black AC/DC" ; ' +
+        '« change d’album » ou « autre album » -> action="another", categorie="album", query="album" ; ' +
+        '« autre playlist » ou « change de playlist » -> action="another", categorie="playlist", query="playlist" ; ' +
         '« mets le volume à 50 % » -> action="volume", query="50" ; ' +
-        '« monte le son » -> action="volume", query="monte" ; ' +
         '« remets la chanson d’avant » -> action="previous", query="previous" ; ' +
         '« c’est quoi cette chanson ? » -> action="info", query="info".',
       parameters: {
@@ -532,7 +562,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           query: {
             type: 'string',
             description:
-              "Nom propre de l'artiste/album/morceau/playlist (pour search), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'.",
+              "Nom propre de l'artiste/album/morceau/playlist (pour search), 'album' ou 'playlist' (pour another), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'.",
           },
         },
       },
@@ -540,15 +570,15 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       arguments: {
         action: {
           type: 'string',
-          enum: ['search', 'play', 'pause', 'next', 'previous', 'volume', 'info'],
+          enum: ['search', 'another', 'play', 'pause', 'next', 'previous', 'volume', 'info'],
           description:
-            'Action demandee : search pour lancer une musique, pause pour arreter, play pour reprendre, next pour suivant, previous pour precedent, volume pour regler le son, info pour connaitre le titre en cours.',
+            'Action demandee : search pour lancer une musique, another pour changer de playlist ou album en gardant le theme ou artiste, pause pour arreter, play pour reprendre, next pour suivant, previous pour precedent, volume pour regler le son, info pour connaitre le titre en cours.',
         },
         categorie: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
           description:
-            'Categorie de recherche quand action vaut search : artist pour un chanteur ou groupe, album pour un album, track pour une chanson, playlist pour une playlist.',
+            'Categorie de recherche : artist pour un chanteur ou groupe, album pour un album, track pour une chanson, playlist pour une playlist.',
         },
       },
     },
