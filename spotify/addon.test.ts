@@ -107,7 +107,10 @@ test('« lance l’album Discovery » : recherche l’album et lance la lecture 
 
   const searchCall = f.calls.find((c) => c.url.includes('search_albums'));
   assert.ok(searchCall, 'Appel search_albums attendu');
-  assert.equal((JSON.parse(searchCall.body as string) as { criteria: string }).criteria, 'Discovery');
+  assert.equal(
+    (JSON.parse(searchCall.body as string) as { criteria: string }).criteria,
+    'Discovery',
+  );
 
   const playCall = f.calls.find((c) => c.url.includes('player_media_play_context'));
   assert.ok(playCall, 'Appel player_media_play_context attendu');

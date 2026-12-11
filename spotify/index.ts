@@ -838,8 +838,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
         categorie: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
-          description:
-            'Categorie de recherche : artist, album, track ou playlist.',
+          description: 'Categorie de recherche : artist, album, track ou playlist.',
         },
       },
     },
