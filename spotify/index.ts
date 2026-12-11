@@ -833,13 +833,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
             'info',
           ],
           description:
-            'Action demandee : search pour lancer une musique ou ma playlist, another pour changer de playlist ou album en gardant le theme ou artiste, transfer pour basculer la lecture sur un autre appareil, pause pour arreter, play pour reprendre, next pour suivant, previous pour precedent, volume pour regler le son, shuffle pour activer ou desactiver le mode aleatoire, info pour connaitre le titre en cours.',
+            'Action : search, another, transfer, play, pause, next, previous, volume, shuffle ou info.',
         },
         categorie: {
           type: 'string',
           enum: ['artist', 'album', 'playlist', 'track'],
           description:
-            'Categorie de recherche : artist pour un chanteur ou groupe, album pour un album, track pour une chanson, playlist pour une playlist.',
+            'Categorie de recherche : artist, album, track ou playlist.',
         },
       },
     },
