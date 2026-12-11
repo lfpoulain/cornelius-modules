@@ -8,10 +8,15 @@ import {
 import configSchema from './config.schema.json' with { type: 'json' };
 import dataSchema from './data.schema.json' with { type: 'json' };
 
+type SpotifyDeviceEntry = {
+  label: string;
+  deviceId: string;
+};
+
 type SpotifyConfig = {
   haUrl: string;
   entityId: string;
-  deviceId: string;
+  devices: SpotifyDeviceEntry[];
 };
 
 type SpotifyData = {
@@ -37,12 +42,48 @@ type SpotifySearchItem = {
 };
 
 type NowPlayingInfo = {
+  isPlaying: boolean;
   trackTitle: string | null;
   artist: string | null;
   album: string | null;
   activeDevice: string | null;
   volumePercent: number | null;
 };
+
+/** Normalise un texte (minuscules, sans accents) pour comparer souplement les noms. */
+function normaliserTexte(texte: string): string {
+  return texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
+/** Trouve l'identifiant Spotify Connect correspondant au nom vocal demandé. */
+function resoudreAppareil(
+  devices: SpotifyDeviceEntry[],
+  demande: string,
+): SpotifyDeviceEntry | null {
+  const needle = normaliserTexte(demande).replace(
+    /^(?:sur|vers|dans|le|la|les|l'|mon|ma|enceinte|appareil)\s+/iu,
+    '',
+  );
+  if (!needle) return null;
+
+  const exact = devices.find(
+    (d) => normaliserTexte(d.label) === needle || normaliserTexte(d.deviceId) === needle,
+  );
+  if (exact) return exact;
+
+  return (
+    devices.find(
+      (d) =>
+        normaliserTexte(d.label).includes(needle) ||
+        needle.includes(normaliserTexte(d.label)) ||
+        normaliserTexte(d.deviceId).includes(needle),
+    ) ?? null
+  );
+}
 
 /** Nettoie la demande vocale pour ne garder que le nom pur à chercher sur Spotify. */
 function nettoyerDemande(query: string): string {
@@ -52,7 +93,7 @@ function nettoyerDemande(query: string): string {
     '',
   );
   const sansType = sansVerbe.replace(
-    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|playlist|la musique|du|de la|des|le|la|les)\s+/iu,
+    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|ma playlist|playlist|la musique|du|de la|des|le|la|les)\s+/iu,
     '',
   );
   return (sansType || sansVerbe || texte).trim();
@@ -78,8 +119,19 @@ function calculerVolumeCible(query: string, currentVolume: number | null): numbe
   return base;
 }
 
-/** Récupère les attributs dynamiques en cours (titre, artiste, album, appareil actif, volume) depuis Home Assistant. */
-async function getNowPlaying(context: Context, token: string): Promise<NowPlayingInfo> {
+/** Détermine si le mode aléatoire doit être activé (true) ou désactivé (false). */
+function detecterEtatShuffle(query: string): boolean {
+  if (/désactive|desactive|arrête|arrete|coupe|enlève|enleve|stop|off|non|sans/iu.test(query)) {
+    return false;
+  }
+  return true;
+}
+/** Récupère les attributs dynamiques en cours depuis Home Assistant. */
+async function getNowPlaying(
+  context: Context,
+  token: string,
+  fallbackDevice: string,
+): Promise<NowPlayingInfo> {
   const baseUrl = context.config.haUrl.replace(/\/$/, '');
   const url = `${baseUrl}/api/states/${encodeURIComponent(context.config.entityId)}`;
 
@@ -94,14 +146,16 @@ async function getNowPlaying(context: Context, token: string): Promise<NowPlayin
     });
     if (response.status !== 200) {
       return {
+        isPlaying: false,
         trackTitle: null,
         artist: null,
         album: null,
-        activeDevice: context.config.deviceId,
+        activeDevice: fallbackDevice,
         volumePercent: null,
       };
     }
     const stateObj = response.json() as {
+      state?: string;
       attributes?: {
         media_title?: string;
         media_artist?: string;
@@ -115,6 +169,7 @@ async function getNowPlaying(context: Context, token: string): Promise<NowPlayin
     const rawVol = typeof attr?.volume_level === 'number' ? attr.volume_level : null;
 
     return {
+      isPlaying: stateObj?.state === 'playing',
       trackTitle:
         typeof attr?.media_title === 'string' && attr.media_title ? attr.media_title : null,
       artist:
@@ -126,15 +181,16 @@ async function getNowPlaying(context: Context, token: string): Promise<NowPlayin
       activeDevice:
         (typeof attr?.sp_device_name === 'string' && attr.sp_device_name) ||
         (typeof attr?.source === 'string' && attr.source) ||
-        context.config.deviceId,
+        fallbackDevice,
       volumePercent: rawVol !== null ? Math.round(rawVol * 100) : null,
     };
   } catch {
     return {
+      isPlaying: false,
       trackTitle: null,
       artist: null,
       album: null,
-      activeDevice: context.config.deviceId,
+      activeDevice: fallbackDevice,
       volumePercent: null,
     };
   }
@@ -163,7 +219,7 @@ async function callHaService(
     body: JSON.stringify(payload),
     signal: context.signal,
     timeoutMs: 10_000,
-    maxBytes: 128 * 1024,
+    maxBytes: 256 * 1024,
   });
 
   if (response.status === 401 || response.status === 403) {
@@ -185,6 +241,44 @@ async function callHaService(
     return null;
   }
 }
+
+/** Cherche d'abord dans les playlists personnelles/favorites de l'utilisateur Spotify. */
+async function searchUserFavoritePlaylists(
+  context: Context,
+  token: string,
+  keyword: string,
+): Promise<SpotifySearchItem[]> {
+  try {
+    const res = (await callHaService(
+      context,
+      token,
+      'spotifyplus',
+      'get_playlist_favorites',
+      {
+        entity_id: context.config.entityId,
+        limit: 50,
+      },
+      true,
+    )) as {
+      service_response?: { result?: { items?: SpotifySearchItem[] } };
+      response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
+    } | null;
+
+    const allFavs =
+      res?.service_response?.result?.items ??
+      res?.response?.['spotifyplus.get_playlist_favorites']?.result?.items ??
+      [];
+
+    const needle = normaliserTexte(keyword);
+    if (!needle) return [];
+
+    return allFavs.filter(
+      (item) => typeof item.name === 'string' && normaliserTexte(item.name).includes(needle),
+    );
+  } catch {
+    return [];
+  }
+}
 async function collect(context: Context) {
   const token = context.secret('haToken')?.trim();
   if (!token) {
@@ -194,18 +288,24 @@ async function collect(context: Context) {
     );
   }
 
+  const configuredDevices = Array.isArray(context.config.devices) ? context.config.devices : [];
+  const defaultDeviceId = configuredDevices[0]?.deviceId ?? '';
+
   const prev = (context as { previous?: { data?: Partial<SpotifyData> } }).previous?.data;
   const prevQuery = typeof prev?.lastQuery === 'string' ? prev.lastQuery : null;
   const prevCategory = typeof prev?.lastCategory === 'string' ? prev.lastCategory : 'playlist';
   const prevArtist = typeof prev?.lastArtist === 'string' ? prev.lastArtist : null;
   const prevIndex = typeof prev?.resultIndex === 'number' ? prev.resultIndex : 0;
+  const prevDevice =
+    typeof prev?.activeDevice === 'string' && prev.activeDevice
+      ? prev.activeDevice
+      : defaultDeviceId;
 
   const rawAction = typeof context.args?.action === 'string' ? context.args.action : null;
   const rawQuery = typeof context.query === 'string' ? context.query.trim() : '';
 
-  // Actualisation de la carte ou clic sur « Tester »
   if (!rawAction && !rawQuery) {
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, prevDevice);
     return {
       data: {
         statusText: current.trackTitle ?? 'Prêt : demandez un artiste, un album ou un titre.',
@@ -223,13 +323,58 @@ async function collect(context: Context) {
     };
   }
 
-  const validActions = ['search', 'another', 'play', 'pause', 'next', 'previous', 'volume', 'info'];
+  const validActions = [
+    'search',
+    'another',
+    'transfer',
+    'play',
+    'pause',
+    'next',
+    'previous',
+    'volume',
+    'shuffle',
+    'info',
+  ];
   const action = rawAction && validActions.includes(rawAction) ? rawAction : 'search';
-  const { entityId, deviceId } = context.config;
+  const { entityId } = context.config;
+  const targetDeviceId = prevDevice || defaultDeviceId;
 
-  // 1. Question « C'est quoi cette chanson ? »
+  if (action === 'transfer') {
+    const matched = resoudreAppareil(configuredDevices, rawQuery);
+    if (!matched || !matched.deviceId) {
+      const disponibles = configuredDevices.map((d) => d.label).join(', ');
+      throw new AddonCollectError(
+        'not_found',
+        disponibles
+          ? `Appareil « ${rawQuery} » introuvable. Appareils configurés : ${disponibles}.`
+          : 'Aucun appareil de lecture configuré dans le module Spotify.',
+      );
+    }
+    const currentBefore = await getNowPlaying(context, token, prevDevice);
+    await callHaService(context, token, 'spotifyplus', 'player_transfer_playback', {
+      entity_id: entityId,
+      device_id: matched.deviceId,
+      play: currentBefore.isPlaying,
+    });
+    return {
+      data: {
+        statusText: `Lecture Spotify basculée sur ${matched.label}.`,
+        lastAction: 'transfer',
+        trackTitle: currentBefore.trackTitle,
+        artist: currentBefore.artist,
+        album: currentBefore.album,
+        activeDevice: matched.deviceId,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: currentBefore.artist ?? prevArtist,
+        resultIndex: prevIndex,
+      },
+      source: { provider: 'spotifyplus', sourceId: entityId },
+    };
+  }
+
   if (action === 'info') {
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     let infoText = "Aucune musique n'est en cours de lecture sur Spotify.";
     if (current.trackTitle) {
       infoText = `C'est ${current.trackTitle}`;
@@ -254,13 +399,12 @@ async function collect(context: Context) {
     };
   }
 
-  // 2. Contrôle du volume
   if (action === 'volume') {
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     const targetVolume = calculerVolumeCible(rawQuery, current.volumePercent);
     await callHaService(context, token, 'spotifyplus', 'player_set_volume_level', {
       entity_id: entityId,
-      device_id: deviceId,
+      device_id: targetDeviceId,
       volume_level: targetVolume,
     });
     return {
@@ -280,13 +424,39 @@ async function collect(context: Context) {
     };
   }
 
-  // 3. Contrôles simples (Pause, Lecture, Suivant, Précédent)
+  if (action === 'shuffle') {
+    const shuffleState = detecterEtatShuffle(rawQuery);
+    await callHaService(context, token, 'spotifyplus', 'player_set_shuffle_mode', {
+      entity_id: entityId,
+      device_id: targetDeviceId,
+      state: shuffleState,
+    });
+    const current = await getNowPlaying(context, token, targetDeviceId);
+    return {
+      data: {
+        statusText: shuffleState
+          ? 'Mode aléatoire activé sur Spotify.'
+          : 'Mode aléatoire désactivé sur Spotify.',
+        lastAction: 'shuffle',
+        trackTitle: current.trackTitle,
+        artist: current.artist,
+        album: current.album,
+        activeDevice: current.activeDevice,
+        lastQuery: prevQuery,
+        lastCategory: prevCategory,
+        lastArtist: current.artist ?? prevArtist,
+        resultIndex: prevIndex,
+      },
+      source: { provider: 'spotifyplus', sourceId: entityId },
+    };
+  }
+
   if (action === 'pause') {
     await callHaService(context, token, 'spotifyplus', 'player_media_pause', {
       entity_id: entityId,
-      device_id: deviceId,
+      device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Musique mise en pause sur Spotify.',
@@ -307,10 +477,10 @@ async function collect(context: Context) {
   if (action === 'play') {
     await callHaService(context, token, 'spotifyplus', 'player_transfer_playback', {
       entity_id: entityId,
-      device_id: deviceId,
+      device_id: targetDeviceId,
       play: true,
     });
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Lecture reprise sur Spotify.',
@@ -331,9 +501,9 @@ async function collect(context: Context) {
   if (action === 'next') {
     await callHaService(context, token, 'spotifyplus', 'player_media_skip_next', {
       entity_id: entityId,
-      device_id: deviceId,
+      device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Passage au morceau suivant.',
@@ -354,9 +524,9 @@ async function collect(context: Context) {
   if (action === 'previous') {
     await callHaService(context, token, 'spotifyplus', 'player_media_skip_previous', {
       entity_id: entityId,
-      device_id: deviceId,
+      device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token);
+    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Retour au morceau précédent.',
@@ -373,7 +543,6 @@ async function collect(context: Context) {
       source: { provider: 'spotifyplus', sourceId: entityId },
     };
   }
-  // 4. Recherche et lancement (ou changement d'album/playlist avec 'another')
   const isAnother = action === 'another';
   const rawType = typeof context.args?.categorie === 'string' ? context.args.categorie : null;
 
@@ -388,10 +557,9 @@ async function collect(context: Context) {
   let rememberedArtist: string | null = prevArtist;
 
   if (isAnother) {
-    // Si l'utilisateur demande « change d'album » ou « autre album », on garde l'artiste en cours
     if (category === 'album' || /album/iu.test(rawQuery)) {
       category = 'album';
-      const liveNow = await getNowPlaying(context, token);
+      const liveNow = await getNowPlaying(context, token, targetDeviceId);
       const targetArtist = liveNow.artist ?? prevArtist ?? prevQuery;
       cleanedQuery = targetArtist;
       rememberedArtist = targetArtist;
@@ -415,7 +583,7 @@ async function collect(context: Context) {
         trackTitle: null,
         artist: null,
         album: null,
-        activeDevice: deviceId,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
         lastArtist: prevArtist,
@@ -425,41 +593,48 @@ async function collect(context: Context) {
     };
   }
 
-  const sameTopic =
-    isAnother && cleanedQuery === prevQuery && category === prevCategory;
+  const sameTopic = isAnother && cleanedQuery === prevQuery && category === prevCategory;
   const targetIndex = sameTopic ? prevIndex + 1 : isAnother ? 1 : 0;
   const searchLimit = isAnother ? Math.min(20, targetIndex + 5) : 1;
 
-  const searchServiceMap: Record<string, string> = {
-    artist: 'search_artists',
-    album: 'search_albums',
-    playlist: 'search_playlists',
-    track: 'search_tracks',
-  };
+  let items: SpotifySearchItem[] = [];
 
-  const serviceName = searchServiceMap[category] ?? 'search_artists';
+  if (category === 'playlist') {
+    items = await searchUserFavoritePlaylists(context, token, cleanedQuery);
+  }
 
-  const searchResponse = (await callHaService(
-    context,
-    token,
-    'spotifyplus',
-    serviceName,
-    {
-      entity_id: entityId,
-      criteria: cleanedQuery,
-      limit: searchLimit,
-    },
-    true,
-  )) as {
-    service_response?: { result?: { items?: SpotifySearchItem[] } };
-    response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
-  } | null;
+  if (items.length === 0) {
+    const searchServiceMap: Record<string, string> = {
+      artist: 'search_artists',
+      album: 'search_albums',
+      playlist: 'search_playlists',
+      track: 'search_tracks',
+    };
 
-  const serviceKey = `spotifyplus.${serviceName}`;
-  const items =
-    searchResponse?.service_response?.result?.items ??
-    searchResponse?.response?.[serviceKey]?.result?.items ??
-    [];
+    const serviceName = searchServiceMap[category] ?? 'search_artists';
+
+    const searchResponse = (await callHaService(
+      context,
+      token,
+      'spotifyplus',
+      serviceName,
+      {
+        entity_id: entityId,
+        criteria: cleanedQuery,
+        limit: searchLimit,
+      },
+      true,
+    )) as {
+      service_response?: { result?: { items?: SpotifySearchItem[] } };
+      response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
+    } | null;
+
+    const serviceKey = `spotifyplus.${serviceName}`;
+    items =
+      searchResponse?.service_response?.result?.items ??
+      searchResponse?.response?.[serviceKey]?.result?.items ??
+      [];
+  }
 
   if (items.length === 0) {
     throw new AddonCollectError(
@@ -468,7 +643,73 @@ async function collect(context: Context) {
     );
   }
 
-  const effectiveIndex = targetIndex ): AddonPresentation {
+  const effectiveIndex = items[targetIndex] ? targetIndex : 0;
+  const found = items[effectiveIndex]!;
+  if (!found.uri) {
+    throw new AddonCollectError(
+      'not_found',
+      `Aucun résultat valide trouvé sur Spotify pour « ${cleanedQuery} ».`,
+    );
+  }
+
+  const foundName = found.name ?? cleanedQuery;
+  const artistName = found.artists?.[0]?.name ?? null;
+  const albumName = category === 'album' ? foundName : (found.album?.name ?? null);
+
+  if (category === 'artist') {
+    rememberedArtist = foundName;
+  } else if (artistName) {
+    rememberedArtist = artistName;
+  }
+
+  if (category === 'track') {
+    await callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
+      entity_id: entityId,
+      device_id: targetDeviceId,
+      uris: found.uri,
+    });
+  } else {
+    await callHaService(context, token, 'spotifyplus', 'player_media_play_context', {
+      entity_id: entityId,
+      device_id: targetDeviceId,
+      context_uri: found.uri,
+    });
+  }
+
+  let statusText = `Lecture de ${foundName} lancée sur Spotify.`;
+  if (category === 'artist') {
+    statusText = `Lecture de l'artiste ${foundName} lancée sur Spotify.`;
+  } else if (category === 'album') {
+    statusText = artistName
+      ? `Lecture de l'album ${foundName} de ${artistName} lancée sur Spotify.`
+      : `Lecture de l'album ${foundName} lancée sur Spotify.`;
+  } else if (category === 'playlist') {
+    statusText = `Lecture de la playlist ${foundName} lancée sur Spotify.`;
+  } else if (category === 'track') {
+    statusText = artistName
+      ? `Lecture du titre ${foundName} de ${artistName} lancée sur Spotify.`
+      : `Lecture du titre ${foundName} lancée sur Spotify.`;
+  }
+
+  const current = await getNowPlaying(context, token, targetDeviceId);
+
+  return {
+    data: {
+      statusText,
+      lastAction: action,
+      trackTitle: current.trackTitle ?? foundName,
+      artist: current.artist ?? artistName ?? (category === 'artist' ? foundName : null),
+      album: current.album ?? albumName,
+      activeDevice: current.activeDevice ?? targetDeviceId,
+      lastQuery: cleanedQuery,
+      lastCategory: category,
+      lastArtist: rememberedArtist,
+      resultIndex: effectiveIndex,
+    },
+    source: { provider: 'spotifyplus', sourceId: entityId },
+  };
+}
+function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
   const data = snapshot.data;
   if (!data) throw new Error('Aucune donnée Spotify.');
 
@@ -497,7 +738,7 @@ async function collect(context: Context) {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '2.4.0',
+  version: '2.7.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via SpotifyPlus)',
   display: {
@@ -518,8 +759,13 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       'titre',
       'autre',
       'change',
+      'aléatoire',
+      'shuffle',
+      'bascule',
+      'appareil',
+      'enceinte',
     ],
-    example: { label: 'Spotify Salon', ref: 'spotify' },
+    example: { label: 'Spotify Maison', ref: 'spotify' },
     spoken: { head: 'la musique', repeats: ['spotify', 'musique'] },
   },
   secrets: [
@@ -536,7 +782,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   configDefaults: {
     haUrl: 'http://127.0.0.1:8123',
     entityId: 'media_player.spotify',
-    deviceId: '',
+    devices: [{ label: 'Principal', deviceId: '' }],
   },
   dataVersion: 1,
   dataSchema,
@@ -545,11 +791,15 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
     {
       name: 'control',
       description:
-        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, changer de playlist ou d’album en gardant le thème ou l’artiste, contrôler la lecture (pause, play, suivant, précédent), régler le volume, ou dire quelle chanson passe actuellement. ' +
+        'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, lancer la playlist personnelle de la personne qui parle (« mets ma playlist » -> mettre son prénom en query), changer de playlist ou d’album en gardant le thème ou l’artiste, basculer la lecture sur un autre appareil ou enceinte, contrôler la lecture (pause, play, suivant, précédent), activer ou désactiver le mode aléatoire, régler le volume, ou dire quelle chanson passe actuellement. ' +
         'Exemples : « mets du Daft Punk » -> action="search", categorie="artist", query="Daft Punk" ; ' +
+        '« mets ma playlist » (dit par Maxime) -> action="search", categorie="playlist", query="Maxime" ; ' +
         '« lance l’album Discovery » -> action="search", categorie="album", query="Discovery" ; ' +
         '« change d’album » ou « autre album » -> action="another", categorie="album", query="album" ; ' +
         '« autre playlist » ou « change de playlist » -> action="another", categorie="playlist", query="playlist" ; ' +
+        '« bascule Spotify sur le salon » ou « mets la musique sur le téléphone » -> action="transfer", query="salon" ; ' +
+        '« active le mode aléatoire » -> action="shuffle", query="active" ; ' +
+        '« désactive le mode aléatoire » -> action="shuffle", query="desactive" ; ' +
         '« mets le volume à 50 % » -> action="volume", query="50" ; ' +
         '« remets la chanson d’avant » -> action="previous", query="previous" ; ' +
         '« c’est quoi cette chanson ? » -> action="info", query="info".',
@@ -562,7 +812,7 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           query: {
             type: 'string',
             description:
-              "Nom propre de l'artiste/album/morceau/playlist (pour search), 'album' ou 'playlist' (pour another), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'.",
+              "Nom propre de l'artiste/album/morceau/playlist (ou le prénom de l'interlocuteur s'il dit 'ma playlist'), nom de l'appareil cible (pour transfer), 'album' ou 'playlist' (pour another), 'active' ou 'desactive' (pour shuffle), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'.",
           },
         },
       },
@@ -570,9 +820,20 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       arguments: {
         action: {
           type: 'string',
-          enum: ['search', 'another', 'play', 'pause', 'next', 'previous', 'volume', 'info'],
+          enum: [
+            'search',
+            'another',
+            'transfer',
+            'play',
+            'pause',
+            'next',
+            'previous',
+            'volume',
+            'shuffle',
+            'info',
+          ],
           description:
-            'Action demandee : search pour lancer une musique, another pour changer de playlist ou album en gardant le theme ou artiste, pause pour arreter, play pour reprendre, next pour suivant, previous pour precedent, volume pour regler le son, info pour connaitre le titre en cours.',
+            'Action demandee : search pour lancer une musique ou ma playlist, another pour changer de playlist ou album en gardant le theme ou artiste, transfer pour basculer la lecture sur un autre appareil, pause pour arreter, play pour reprendre, next pour suivant, previous pour precedent, volume pour regler le son, shuffle pour activer ou desactiver le mode aleatoire, info pour connaitre le titre en cours.',
         },
         categorie: {
           type: 'string',
