@@ -85,7 +85,7 @@ function resoudreAppareil(
   );
 }
 
-/** Nettoie la demande vocale sans amputer les noms de groupes étrangers (The, Die, Das...). */
+/** Nettoie la demande vocale tout en préservant les articles étrangers (The, Die, Das...). */
 function nettoyerDemande(query: string): string {
   const texte = query.replace(/\s+/gu, ' ').trim();
   const sansVerbe = texte.replace(
@@ -93,12 +93,41 @@ function nettoyerDemande(query: string): string {
     '',
   );
   const sansType = sansVerbe.replace(
-    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|ma playlist|playlist|la musique)\s+(?:de\s+|d')?/iu,
+    /^(?:l'album|album|la chanson|chanson|le titre|titre|le morceau|morceau|le groupe|groupe|la playlist|ma playlist|playlist|la musique)\s+(?:de\s+|d')?/iu,
     '',
   );
   return (sansType || sansVerbe || texte).trim();
 }
 
+/** Détecte si la requête combine un titre et un artiste ("Sonne de Rammstein", "Creep by Radiohead"). */
+function analyserTitreEtArtiste(query: string): { isTrackWithArtist: boolean; cleaned: string } {
+  const match = query.match(/^(.+?)\s+(?:de|par|by|von|-)\s+(.+)$/iu);
+  if (match?.[1] && match?.[2]) {
+    return {
+      isTrackWithArtist: true,
+      cleaned: `${match[1].trim()} ${match[2].trim()}`,
+    };
+  }
+  return { isTrackWithArtist: false, cleaned: query };
+}
+
+/** Attribue un score de pertinence pour éviter les karaokés, reprises et homonymes. */
+function scorerResultatSpotify(item: SpotifySearchItem, cibleNorm: string): number {
+  const nomNorm = normaliserTexte(item.name ?? '');
+  if (!nomNorm) return -100;
+
+  let score = 0;
+  if (nomNorm === cibleNorm) score += 100;
+  else if (nomNorm.startsWith(cibleNorm)) score += 50;
+  else if (nomNorm.includes(cibleNorm)) score += 25;
+
+  const motsParasites = /\b(?:karaoke|tribute|cover|made famous by|instrumental|version)\b/iu;
+  if (motsParasites.test(nomNorm) && !motsParasites.test(cibleNorm)) {
+    score -= 80;
+  }
+
+  return score;
+}
 /** Calcule le pourcentage de volume cible (0 à 100) selon la demande vocale et le volume actuel. */
 function calculerVolumeCible(query: string, currentVolume: number | null): number {
   const match = query.match(/(\d{1,3})/);
@@ -126,6 +155,7 @@ function detecterEtatShuffle(query: string): boolean {
   }
   return true;
 }
+
 /** Récupère les attributs dynamiques en cours depuis Home Assistant. */
 async function getNowPlaying(
   context: Context,
@@ -141,7 +171,7 @@ async function getNowPlaying(
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
       signal: context.signal,
-      timeoutMs: 5_000,
+      timeoutMs: 4_000,
       maxBytes: 64 * 1024,
     });
     if (response.status !== 200) {
@@ -218,7 +248,7 @@ async function callHaService(
     },
     body: JSON.stringify(payload),
     signal: context.signal,
-    timeoutMs: 10_000,
+    timeoutMs: 6_000,
     maxBytes: 256 * 1024,
   });
 
@@ -296,6 +326,8 @@ async function collect(context: Context) {
   const prevCategory = typeof prev?.lastCategory === 'string' ? prev.lastCategory : 'playlist';
   const prevArtist = typeof prev?.lastArtist === 'string' ? prev.lastArtist : null;
   const prevIndex = typeof prev?.resultIndex === 'number' ? prev.resultIndex : 0;
+  const prevTrack = typeof prev?.trackTitle === 'string' ? prev.trackTitle : null;
+  const prevAlbum = typeof prev?.album === 'string' ? prev.album : null;
   const prevDevice =
     typeof prev?.activeDevice === 'string' && prev.activeDevice
       ? prev.activeDevice
@@ -400,8 +432,12 @@ async function collect(context: Context) {
   }
 
   if (action === 'volume') {
-    const current = await getNowPlaying(context, token, targetDeviceId);
-    const targetVolume = calculerVolumeCible(rawQuery, current.volumePercent);
+    const hasExplicitPercent = /(\d{1,3})/.test(rawQuery);
+    const currentVolume = hasExplicitPercent
+      ? null
+      : (await getNowPlaying(context, token, targetDeviceId)).volumePercent;
+    const targetVolume = calculerVolumeCible(rawQuery, currentVolume);
+
     await callHaService(context, token, 'spotifyplus', 'player_set_volume_level', {
       entity_id: entityId,
       device_id: targetDeviceId,
@@ -411,13 +447,13 @@ async function collect(context: Context) {
       data: {
         statusText: `Volume Spotify réglé à ${targetVolume} %.`,
         lastAction: 'volume',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: prevTrack,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -431,20 +467,19 @@ async function collect(context: Context) {
       device_id: targetDeviceId,
       state: shuffleState,
     });
-    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: shuffleState
           ? 'Mode aléatoire activé sur Spotify.'
           : 'Mode aléatoire désactivé sur Spotify.',
         lastAction: 'shuffle',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: prevTrack,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -456,18 +491,17 @@ async function collect(context: Context) {
       entity_id: entityId,
       device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Musique mise en pause sur Spotify.',
         lastAction: 'pause',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: prevTrack,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -480,18 +514,17 @@ async function collect(context: Context) {
       device_id: targetDeviceId,
       play: true,
     });
-    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Lecture reprise sur Spotify.',
         lastAction: 'play',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: prevTrack,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -503,18 +536,17 @@ async function collect(context: Context) {
       entity_id: entityId,
       device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Passage au morceau suivant.',
         lastAction: 'next',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: null,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -526,18 +558,17 @@ async function collect(context: Context) {
       entity_id: entityId,
       device_id: targetDeviceId,
     });
-    const current = await getNowPlaying(context, token, targetDeviceId);
     return {
       data: {
         statusText: 'Retour au morceau précédent.',
         lastAction: 'previous',
-        trackTitle: current.trackTitle,
-        artist: current.artist,
-        album: current.album,
-        activeDevice: current.activeDevice,
+        trackTitle: null,
+        artist: prevArtist,
+        album: prevAlbum,
+        activeDevice: targetDeviceId,
         lastQuery: prevQuery,
         lastCategory: prevCategory,
-        lastArtist: current.artist ?? prevArtist,
+        lastArtist: prevArtist,
         resultIndex: prevIndex,
       },
       source: { provider: 'spotifyplus', sourceId: entityId },
@@ -559,8 +590,7 @@ async function collect(context: Context) {
   if (isAnother) {
     if (category === 'album' || /album/iu.test(rawQuery)) {
       category = 'album';
-      const liveNow = await getNowPlaying(context, token, targetDeviceId);
-      const targetArtist = liveNow.artist ?? prevArtist ?? prevQuery;
+      const targetArtist = prevArtist ?? prevQuery;
       cleanedQuery = targetArtist;
       rememberedArtist = targetArtist;
     } else if (category === 'playlist' || /playlist/iu.test(rawQuery)) {
@@ -569,8 +599,13 @@ async function collect(context: Context) {
     } else {
       cleanedQuery = prevQuery ?? prevArtist;
     }
-  } else {
-    cleanedQuery = rawQuery ? nettoyerDemande(rawQuery) : null;
+  } else if (rawQuery) {
+    const baseClean = nettoyerDemande(rawQuery);
+    const parsed = analyserTitreEtArtiste(baseClean);
+    cleanedQuery = parsed.cleaned;
+    if (parsed.isTrackWithArtist && !rawType) {
+      category = 'track';
+    }
   }
 
   if (!cleanedQuery) {
@@ -608,12 +643,10 @@ async function collect(context: Context) {
     cat: string,
     critere: string,
   ): Promise<SpotifySearchItem[]> {
-    if (cat === 'playlist') {
-      const favs = await searchUserFavoritePlaylists(context, token, critere);
-      if (favs.length > 0) return favs;
-    }
     const serviceName = searchServiceMap[cat] ?? 'search_artists';
-    const searchResponse = (await callHaService(
+    const serviceKey = `spotifyplus.${serviceName}`;
+
+    const searchPromise = callHaService(
       context,
       token,
       'spotifyplus',
@@ -624,12 +657,25 @@ async function collect(context: Context) {
         limit: searchLimit,
       },
       true,
-    )) as {
+    ) as Promise<{
       service_response?: { result?: { items?: SpotifySearchItem[] } };
       response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
-    } | null;
+    } | null>;
 
-    const serviceKey = `spotifyplus.${serviceName}`;
+    if (cat === 'playlist') {
+      const [favs, publicRes] = await Promise.all([
+        searchUserFavoritePlaylists(context, token, critere),
+        searchPromise,
+      ]);
+      if (favs.length > 0) return favs;
+      return (
+        publicRes?.service_response?.result?.items ??
+        publicRes?.response?.[serviceKey]?.result?.items ??
+        []
+      );
+    }
+
+    const searchResponse = await searchPromise;
     return (
       searchResponse?.service_response?.result?.items ??
       searchResponse?.response?.[serviceKey]?.result?.items ??
@@ -639,7 +685,6 @@ async function collect(context: Context) {
 
   let items = await executerRechercheSpotify(category, cleanedQuery);
 
-  // Repli intelligent : si la recherche artiste ne donne rien, on cherche dans les morceaux (et inversement)
   if (items.length === 0 && !isAnother) {
     const fallbackCategory = category === 'artist' ? 'track' : 'artist';
     const fallbackItems = await executerRechercheSpotify(fallbackCategory, cleanedQuery);
@@ -656,16 +701,19 @@ async function collect(context: Context) {
     );
   }
 
-  // Privilégie une correspondance exacte (insensible aux accents/casse) dans les 5 résultats lors d'une nouvelle recherche
   let effectiveIndex = items[targetIndex] ? targetIndex : 0;
-  if (!isAnother) {
+  if (!isAnother && items.length > 1) {
     const cibleNorm = normaliserTexte(cleanedQuery);
-    const exactIdx = items.findIndex(
-      (it) => typeof it.name === 'string' && normaliserTexte(it.name) === cibleNorm,
-    );
-    if (exactIdx !== -1) {
-      effectiveIndex = exactIdx;
+    let bestIdx = 0;
+    let bestScore = -Infinity;
+    for (let i = 0; i < items.length; i++) {
+      const sc = scorerResultatSpotify(items[i]!, cibleNorm);
+      if (sc > bestScore) {
+        bestScore = sc;
+        bestIdx = i;
+      }
     }
+    effectiveIndex = bestIdx;
   }
 
   const found = items[effectiveIndex]!;
@@ -715,16 +763,14 @@ async function collect(context: Context) {
       : `Lecture du titre ${foundName} lancée sur Spotify.`;
   }
 
-  const current = await getNowPlaying(context, token, targetDeviceId);
-
   return {
     data: {
       statusText,
       lastAction: action,
-      trackTitle: current.trackTitle ?? foundName,
-      artist: current.artist ?? artistName ?? (category === 'artist' ? foundName : null),
-      album: current.album ?? albumName,
-      activeDevice: current.activeDevice ?? targetDeviceId,
+      trackTitle: foundName,
+      artist: artistName ?? (category === 'artist' ? foundName : null),
+      album: albumName,
+      activeDevice: targetDeviceId,
       lastQuery: cleanedQuery,
       lastCategory: category,
       lastArtist: rememberedArtist,
@@ -762,7 +808,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '2.7.1',
+  version: '2.8.0',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via SpotifyPlus)',
   display: {
@@ -773,13 +819,23 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       'spotify',
       'musique',
       'chanson',
+      'morceau',
       'artiste',
       'album',
       'playlist',
+      'écoute',
+      'lance',
+      'mets',
       'pause',
+      'reprends',
+      'suivant',
+      'précédent',
       'volume',
       'son',
-      'précédent',
+      'augmente',
+      'baisse',
+      'coupe',
+      'muet',
       'titre',
       'autre',
       'change',
