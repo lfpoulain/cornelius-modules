@@ -742,6 +742,7 @@ async function collect(context: Context) {
       `Aucun résultat valide trouvé sur Spotify pour « ${cleanedQuery} ».`,
     );
   }
+  const trackUri = found.uri;
 
   const foundName = found.name ?? cleanedQuery;
   const artistName = found.artists?.[0]?.name ?? null;
@@ -757,13 +758,13 @@ async function collect(context: Context) {
     void callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
       entity_id: entityId,
       device_id: targetDeviceId,
-      uris: found.uri,
+      uris: trackUri,
     }).catch(() => {});
   } else {
     void callHaService(context, token, 'spotifyplus', 'player_media_play_context', {
       entity_id: entityId,
       device_id: targetDeviceId,
-      context_uri: found.uri,
+      context_uri: trackUri,
     }).catch(() => {});
   }
 
