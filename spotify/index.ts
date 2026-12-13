@@ -609,7 +609,8 @@ async function collect(context: Context) {
   if (isAnother) {
     if (category === 'album' || /album/iu.test(rawQuery)) {
       category = 'album';
-      const targetArtist = prevArtist ?? prevQuery;
+      const liveNow = prevArtist ? null : await getNowPlaying(context, token, targetDeviceId);
+      const targetArtist = prevArtist ?? liveNow?.artist ?? prevQuery;
       cleanedQuery = targetArtist;
       rememberedArtist = targetArtist;
     } else if (category === 'playlist' || /playlist/iu.test(rawQuery)) {
@@ -658,6 +659,8 @@ async function collect(context: Context) {
     track: 'search_tracks',
   };
 
+  let fromUserFavorites = false;
+
   async function executerRechercheSpotify(
     cat: string,
     critere: string,
@@ -665,7 +668,15 @@ async function collect(context: Context) {
     const serviceName = searchServiceMap[cat] ?? 'search_artists';
     const serviceKey = `spotifyplus.${serviceName}`;
 
-    const searchPromise = callHaService(
+    if (cat === 'playlist') {
+      const favs = await searchUserFavoritePlaylists(context, token!, critere);
+      if (favs.length > 0) {
+        fromUserFavorites = true;
+        return favs;
+      }
+    }
+
+    const searchResponse = (await callHaService(
       context,
       token!,
       'spotifyplus',
@@ -676,25 +687,11 @@ async function collect(context: Context) {
         limit: searchLimit,
       },
       true,
-    ) as Promise<{
+    )) as {
       service_response?: { result?: { items?: SpotifySearchItem[] } };
       response?: Record<string, { result?: { items?: SpotifySearchItem[] } }>;
-    } | null>;
+    } | null;
 
-    if (cat === 'playlist') {
-      const [favs, publicRes] = await Promise.all([
-        searchUserFavoritePlaylists(context, token!, critere),
-        searchPromise,
-      ]);
-      if (favs.length > 0) return favs;
-      return (
-        publicRes?.service_response?.result?.items ??
-        publicRes?.response?.[serviceKey]?.result?.items ??
-        []
-      );
-    }
-
-    const searchResponse = await searchPromise;
     return (
       searchResponse?.service_response?.result?.items ??
       searchResponse?.response?.[serviceKey]?.result?.items ??
@@ -721,7 +718,7 @@ async function collect(context: Context) {
   }
 
   let effectiveIndex = items[targetIndex] ? targetIndex : 0;
-  if (!isAnother && items.length > 1) {
+  if (!isAnother && !fromUserFavorites && items.length > 1) {
     const cibleNorm = normaliserTexte(cleanedQuery);
     let bestIdx = 0;
     let bestScore = -Infinity;
@@ -755,17 +752,17 @@ async function collect(context: Context) {
   }
 
   if (category === 'track') {
-    void callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
+    await callHaService(context, token, 'spotifyplus', 'player_media_play_tracks', {
       entity_id: entityId,
       device_id: targetDeviceId,
       uris: trackUri,
-    }).catch(() => {});
+    });
   } else {
-    void callHaService(context, token, 'spotifyplus', 'player_media_play_context', {
+    await callHaService(context, token, 'spotifyplus', 'player_media_play_context', {
       entity_id: entityId,
       device_id: targetDeviceId,
       context_uri: trackUri,
-    }).catch(() => {});
+    });
   }
 
   let statusText = `Lecture de ${foundName} lancée sur Spotify.`;
