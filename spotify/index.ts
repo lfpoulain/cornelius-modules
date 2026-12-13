@@ -667,7 +667,7 @@ async function collect(context: Context) {
 
     const searchPromise = callHaService(
       context,
-      token,
+      token!,
       'spotifyplus',
       serviceName,
       {
@@ -683,7 +683,7 @@ async function collect(context: Context) {
 
     if (cat === 'playlist') {
       const [favs, publicRes] = await Promise.all([
-        searchUserFavoritePlaylists(context, token, critere),
+        searchUserFavoritePlaylists(context, token!, critere),
         searchPromise,
       ]);
       if (favs.length > 0) return favs;
