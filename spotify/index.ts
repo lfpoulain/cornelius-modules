@@ -85,7 +85,7 @@ function resoudreAppareil(
   );
 }
 
-/** Nettoie la demande vocale pour ne garder que le nom pur à chercher sur Spotify. */
+/** Nettoie la demande vocale sans amputer les noms de groupes étrangers (The, Die, Das...). */
 function nettoyerDemande(query: string): string {
   const texte = query.replace(/\s+/gu, ' ').trim();
   const sansVerbe = texte.replace(
@@ -93,7 +93,7 @@ function nettoyerDemande(query: string): string {
     '',
   );
   const sansType = sansVerbe.replace(
-    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|ma playlist|playlist|la musique|du|de la|des|le|la|les)\s+/iu,
+    /^(?:l'album|album|la chanson|chanson|le titre|titre|la playlist|ma playlist|playlist|la musique)\s+(?:de\s+|d')?/iu,
     '',
   );
   return (sansType || sansVerbe || texte).trim();
@@ -595,24 +595,21 @@ async function collect(context: Context) {
 
   const sameTopic = isAnother && cleanedQuery === prevQuery && category === prevCategory;
   const targetIndex = sameTopic ? prevIndex + 1 : isAnother ? 1 : 0;
-  const searchLimit = isAnother ? Math.min(20, targetIndex + 5) : 1;
+  const searchLimit = isAnother ? Math.min(20, targetIndex + 5) : 5;
 
-  let items: SpotifySearchItem[] = [];
+  const searchServiceMap: Record<string, string> = {
+    artist: 'search_artists',
+    album: 'search_albums',
+    playlist: 'search_playlists',
+    track: 'search_tracks',
+  };
 
-  if (category === 'playlist') {
-    items = await searchUserFavoritePlaylists(context, token, cleanedQuery);
-  }
-
-  if (items.length === 0) {
-    const searchServiceMap: Record<string, string> = {
-      artist: 'search_artists',
-      album: 'search_albums',
-      playlist: 'search_playlists',
-      track: 'search_tracks',
-    };
-
-    const serviceName = searchServiceMap[category] ?? 'search_artists';
-
+  async function executerRechercheSpotify(cat: string, critere: string): Promise<SpotifySearchItem[]> {
+    if (cat === 'playlist') {
+      const favs = await searchUserFavoritePlaylists(context, token, critere);
+      if (favs.length > 0) return favs;
+    }
+    const serviceName = searchServiceMap[cat] ?? 'search_artists';
     const searchResponse = (await callHaService(
       context,
       token,
@@ -620,7 +617,7 @@ async function collect(context: Context) {
       serviceName,
       {
         entity_id: entityId,
-        criteria: cleanedQuery,
+        criteria: critere,
         limit: searchLimit,
       },
       true,
@@ -630,10 +627,23 @@ async function collect(context: Context) {
     } | null;
 
     const serviceKey = `spotifyplus.${serviceName}`;
-    items =
+    return (
       searchResponse?.service_response?.result?.items ??
       searchResponse?.response?.[serviceKey]?.result?.items ??
-      [];
+      []
+    );
+  }
+
+  let items = await executerRechercheSpotify(category, cleanedQuery);
+
+  // Repli intelligent : si la recherche artiste ne donne rien, on cherche dans les morceaux (et inversement)
+  if (items.length === 0 && !isAnother) {
+    const fallbackCategory = category === 'artist' ? 'track' : 'artist';
+    const fallbackItems = await executerRechercheSpotify(fallbackCategory, cleanedQuery);
+    if (fallbackItems.length > 0) {
+      items = fallbackItems;
+      category = fallbackCategory;
+    }
   }
 
   if (items.length === 0) {
@@ -643,7 +653,18 @@ async function collect(context: Context) {
     );
   }
 
-  const effectiveIndex = items[targetIndex] ? targetIndex : 0;
+  // Privilégie une correspondance exacte (insensible aux accents/casse) dans les 5 résultats lors d'une nouvelle recherche
+  let effectiveIndex = items[targetIndex] ? targetIndex : 0;
+  if (!isAnother) {
+    const cibleNorm = normaliserTexte(cleanedQuery);
+    const exactIdx = items.findIndex(
+      (it) => typeof it.name === 'string' && normaliserTexte(it.name) === cibleNorm,
+    );
+    if (exactIdx !== -1) {
+      effectiveIndex = exactIdx;
+    }
+  }
+
   const found = items[effectiveIndex]!;
   if (!found.uri) {
     throw new AddonCollectError(
@@ -738,7 +759,7 @@ function present(snapshot: ModuleSnapshot<SpotifyData>): AddonPresentation {
 const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
   id: 'spotify',
   apiVersion: 1,
-  version: '2.7.0',
+  version: '2.7.1',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Spotify (via SpotifyPlus)',
   display: {
@@ -792,7 +813,10 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
       name: 'control',
       description:
         'Piloter Spotify : lancer un artiste, un album, un morceau ou une playlist, lancer la playlist personnelle de la personne qui parle (« mets ma playlist » -> mettre son prénom en query), changer de playlist ou d’album en gardant le thème ou l’artiste, basculer la lecture sur un autre appareil ou enceinte, contrôler la lecture (pause, play, suivant, précédent), activer ou désactiver le mode aléatoire, régler le volume, ou dire quelle chanson passe actuellement. ' +
+        'IMPORTANT : pour les noms d’artistes, d’albums ou de titres étrangers (anglais, allemand, etc.), corrige systématiquement la transcription phonétique française vers l’orthographe exacte originale avant d’appeler l’outil. ' +
         'Exemples : « mets du Daft Punk » -> action="search", categorie="artist", query="Daft Punk" ; ' +
+        '« mets Ram chtaille » -> action="search", categorie="artist", query="Rammstein" ; ' +
+        '« joue Ze kioure » -> action="search", categorie="artist", query="The Cure" ; ' +
         '« mets ma playlist » (dit par Maxime) -> action="search", categorie="playlist", query="Maxime" ; ' +
         '« lance l’album Discovery » -> action="search", categorie="album", query="Discovery" ; ' +
         '« change d’album » ou « autre album » -> action="another", categorie="album", query="album" ; ' +
@@ -812,7 +836,8 @@ const addon: AddonDefinition<SpotifyConfig, SpotifyData> = {
           query: {
             type: 'string',
             description:
-              "Nom propre de l'artiste/album/morceau/playlist (ou le prénom de l'interlocuteur s'il dit 'ma playlist'), nom de l'appareil cible (pour transfer), 'album' ou 'playlist' (pour another), 'active' ou 'desactive' (pour shuffle), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'.",
+              "Nom propre de l'artiste, de l'album, du morceau ou de la playlist (ou le prénom de l'interlocuteur s'il dit 'ma playlist'), nom de l'appareil cible (pour transfer), 'album' ou 'playlist' (pour another), 'active' ou 'desactive' (pour shuffle), niveau ou direction du volume comme '50', 'monte' ou 'baisse' (pour volume), ou 'pause', 'play', 'next', 'previous', 'info'. " +
+              "RÈGLE OBLIGATOIRE lorsque action='search' : corrige impérativement les déformations phonétiques de la reconnaissance vocale française vers l'orthographe originale exacte en anglais, allemand ou langue d'origine avant d'appeler l'outil (ex: 'Ram chtaille' -> 'Rammstein', 'Ze kioure' -> 'The Cure', 'Dépêche Mode' -> 'Depeche Mode', 'Kraftverk' -> 'Kraftwerk', 'Di Ertse' -> 'Die Ärzte', 'Aïron Maïden' -> 'Iron Maiden'). Ne mets aucun verbe ni mot parasite.",
           },
         },
       },
