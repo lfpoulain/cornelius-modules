@@ -604,7 +604,10 @@ async function collect(context: Context) {
     track: 'search_tracks',
   };
 
-  async function executerRechercheSpotify(cat: string, critere: string): Promise<SpotifySearchItem[]> {
+  async function executerRechercheSpotify(
+    cat: string,
+    critere: string,
+  ): Promise<SpotifySearchItem[]> {
     if (cat === 'playlist') {
       const favs = await searchUserFavoritePlaylists(context, token, critere);
       if (favs.length > 0) return favs;
