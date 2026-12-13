@@ -457,11 +457,11 @@ async function collect(context: Context) {
       : (await getNowPlaying(context, token, targetDeviceId)).volumePercent;
     const targetVolume = calculerVolumeCible(rawQuery, currentVolume);
 
-    void callHaService(context, token, 'spotifyplus', 'player_set_volume_level', {
+    await callHaService(context, token, 'spotifyplus', 'player_set_volume_level', {
       entity_id: entityId,
       device_id: targetDeviceId,
       volume_level: targetVolume,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: `Volume Spotify réglé à ${targetVolume} %.`,
@@ -481,11 +481,11 @@ async function collect(context: Context) {
 
   if (action === 'shuffle') {
     const shuffleState = detecterEtatShuffle(rawQuery);
-    void callHaService(context, token, 'spotifyplus', 'player_set_shuffle_mode', {
+    await callHaService(context, token, 'spotifyplus', 'player_set_shuffle_mode', {
       entity_id: entityId,
       device_id: targetDeviceId,
       state: shuffleState,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: shuffleState
@@ -506,10 +506,10 @@ async function collect(context: Context) {
   }
 
   if (action === 'pause') {
-    void callHaService(context, token, 'spotifyplus', 'player_media_pause', {
+    await callHaService(context, token, 'spotifyplus', 'player_media_pause', {
       entity_id: entityId,
       device_id: targetDeviceId,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: 'Musique mise en pause sur Spotify.',
@@ -528,11 +528,11 @@ async function collect(context: Context) {
   }
 
   if (action === 'play') {
-    void callHaService(context, token, 'spotifyplus', 'player_transfer_playback', {
+    await callHaService(context, token, 'spotifyplus', 'player_transfer_playback', {
       entity_id: entityId,
       device_id: targetDeviceId,
       play: true,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: 'Lecture reprise sur Spotify.',
@@ -551,10 +551,10 @@ async function collect(context: Context) {
   }
 
   if (action === 'next') {
-    void callHaService(context, token, 'spotifyplus', 'player_media_skip_next', {
+    await callHaService(context, token, 'spotifyplus', 'player_media_skip_next', {
       entity_id: entityId,
       device_id: targetDeviceId,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: 'Passage au morceau suivant.',
@@ -573,10 +573,10 @@ async function collect(context: Context) {
   }
 
   if (action === 'previous') {
-    void callHaService(context, token, 'spotifyplus', 'player_media_skip_previous', {
+    await callHaService(context, token, 'spotifyplus', 'player_media_skip_previous', {
       entity_id: entityId,
       device_id: targetDeviceId,
-    }).catch(() => {});
+    });
     return {
       data: {
         statusText: 'Retour au morceau précédent.',
