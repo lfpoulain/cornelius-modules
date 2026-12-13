@@ -767,7 +767,6 @@ async function collect(context: Context) {
     }).catch(() => {});
   }
 
-
   let statusText = `Lecture de ${foundName} lancée sur Spotify.`;
   if (category === 'artist') {
     statusText = `Lecture de l'artiste ${foundName} lancée sur Spotify.`;
