@@ -156,6 +156,7 @@ test('photos les plus récentes via /api/search/metadata et déclaration perSour
   });
   assert.equal(single.card.title, 'Dernière photo');
   assert.equal(single.card.items.length, 1);
+  assert.equal(single.card.primaryValue, 'Dernière photo · Foyer');
   assert.match(single.presentation.summary, /Voici la dernière photo/u);
   assert.deepEqual(fSingle.contract(single), []);
 });

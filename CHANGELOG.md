@@ -4,7 +4,7 @@ Cette page retrace les modules ajoutés et modifiés, du plus récent au plus an
 
 ## Non publié
 
-### 2026-11-25 : Immich : clé API par profil et dernières photos
+### 2026-12-14 : Immich : clé API par profil et dernières photos
 
 **Modifié**
 

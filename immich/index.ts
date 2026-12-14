@@ -377,7 +377,7 @@ const addon: AddonDefinition<ImmichConfig, ImmichData> = {
       data.mode === 'search'
         ? `${data.totalCount} photo${data.totalCount > 1 ? 's' : ''} trouvée${data.totalCount > 1 ? 's' : ''}`
         : data.mode === 'recent'
-          ? `Dernières photos · ${data.ownerName}`
+          ? `${data.items.length > 1 ? 'Dernières photos' : 'Dernière photo'} · ${data.ownerName}`
           : data.mode === 'random'
             ? `Sélection aléatoire · ${data.ownerName}`
             : `Souvenirs · ${data.ownerName}`;
