@@ -2,7 +2,7 @@
 
 Le module Prix des carburants au Québec donne **les prix de votre station préférée et le meilleur prix de chaque carburant autour de votre code postal**, pour les carburants dont vous avez besoin, d’après les prix que les détaillants déclarent à la Régie de l’énergie. Prix en dollars, carburants québécois : ordinaire, super, diesel. Cette fiche s’adresse à la personne qui règle le miroir et à celle qui lit le code du module (identifiant `carburants_qc`).
 
-Le module Prix des carburants livré pour la France (`carburants`) ne convient pas au Québec : autres données, autres carburants (SP95, gazole…), prix en euros.
+Pour les prix en euros en France, installez le module [Prix des carburants](../carburants/README.md).
 
 ## Ce que fait le module
 

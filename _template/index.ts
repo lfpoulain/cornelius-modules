@@ -30,17 +30,11 @@ const addon: AddonDefinition<ParkingConfig, ParkingData> = {
     example: { label: 'Parking de la gare', ref: 'gare' },
     spoken: { head: 'les places', repeats: ['parking', 'places'] },
   },
-  // Facultatif : jetons à renseigner dans le fichier .env. Le module les lit par
-  // context.secret(name) ; l'administration affiche « Ce module a besoin d’<label> (<note>).
-  // Ajoutez <env> dans le fichier .env puis redémarrez Cornelius. », avec le lien url, et
-  // bloque l'ajout de source tant que le jeton manque. Elle ne voit jamais sa valeur.
-  //   name  : nom passé à context.secret() ;
-  //   env   : variable du fichier .env, en majuscules (CORNELIUS_…) ;
-  //   label : nom du jeton précédé de « un » ou « une » ;
-  //   url   : page d'inscription (http ou https) ; note : précision courte, ex. « gratuit » ;
-  //   optional : true si le module fonctionne sans (moins de fonctions), cœur 0.4.1 et plus.
-  // La déclaration suffit : server/app.ts branche chaque jeton déclaré, saisi dans
-  // l'administration ou lu dans le fichier .env. Rien d'autre à ajouter dans le cœur.
+  // Si le fournisseur demande un jeton, déclarez-le ici et lisez context.secret('parkingToken').
+  // Par défaut, le jeton commun est obligatoire avant de pouvoir ajouter une source.
+  // Ajoutez optional: true si le module fonctionne aussi sans clé (Cornelius 0.4.1).
+  // Avec perSource: true (0.5.0), le cœur cherche la clé dans la source, puis dans
+  // l’administration du module, puis dans .env. Adaptez minCoreVersion en conséquence.
   // secrets: [
   //   {
   //     name: 'parkingToken',
@@ -56,9 +50,8 @@ const addon: AddonDefinition<ParkingConfig, ParkingData> = {
   dataVersion: 1,
   dataSchema,
   freshMs: 60_000,
-  // Un outil peut aussi être un outil à la demande (query), avoir des arguments typés, ou
-  // faire écouter un flux sur le miroir (play: true, cœur 0.4.1 : collect rend alors
-  // playback). Voir « L'outil de lecture » dans docs/modules/reference.md de Cornelius.
+  // Une question (query), des arguments fournis ou play: true déclenchent une collecte
+  // à la demande. Pour play, collect renvoie playback (flux direct dès 0.4.1, HLS dès 0.5.0).
   tools: [
     {
       name: 'read',

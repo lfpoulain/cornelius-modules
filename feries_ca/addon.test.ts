@@ -36,6 +36,7 @@ test('Québec : le prochain jour férié, les suivants, sans réseau inutile', a
   // L'année en cours et la suivante, une seule fois chacune.
   assert.equal(f.calls.length, 2);
   assert.ok(f.calls.every((call) => call.url.includes('/provinces/QC?year=202')));
+  assert.ok(f.calls.every((call) => call.cacheMs === 10 * 60_000));
   const card = result.outcome.ok ? result.outcome.card : null;
   assert.equal(card?.title, 'Jours fériés · Québec');
   assert.equal(card?.primaryValue, 'Dans 43 jours');
@@ -44,6 +45,13 @@ test('Québec : le prochain jour férié, les suivants, sans réseau inutile', a
     { label: 'Jour de l’An', value: '1er janv.' },
     { label: 'Vendredi saint', value: '26 mars' },
   ]);
+  // Le relevé de cette source reste valable 12 h, même après expiration du cache HTTP.
+  f.advance(12 * 3600_000 - 1);
+  assert.ok((await f.read()).ok);
+  assert.equal(f.calls.length, 2);
+  f.advance(1);
+  assert.ok((await f.read()).ok);
+  assert.equal(f.calls.length, 4);
 });
 
 test('le jour même, puis le compte à rebours sur le miroir', async (t) => {

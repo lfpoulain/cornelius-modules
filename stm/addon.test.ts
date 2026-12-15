@@ -115,6 +115,15 @@ test('avis de la STM sur la ligne dit à la fin ; refus de la STM sans effet', a
   assert.doesNotMatch(sansAvis.tool.summary, /Avis/u);
 });
 
+test('la clé STM est facultative dans la définition envoyée à l’administration', (t) => {
+  const { runtime } = setup(t, berri, 'centre-bell', 'sans-cle');
+  const [definition] = runtime.definitions();
+  const key = definition?.secrets.find((secret) => secret.name === 'stmApiKey');
+  assert.ok(key);
+  assert.equal(key.configured, false);
+  assert.equal(key.optional, true);
+});
+
 test('sans clé STM : l’horaire de Transitous, sans avis ni temps réel, et la carte le dit', async (t) => {
   const f = setup(t, jeanTalon, 'saint-michel', 'sans-cle');
   assert.ok(addon.secrets?.some((s) => s.name === 'stmApiKey' && s.url));

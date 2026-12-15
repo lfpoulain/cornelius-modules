@@ -18,7 +18,7 @@ L’API des coûts de l’organisation (`GET /v1/organization/costs`) n’accept
 
 - Créez-la sur **votre compte OpenAI personnel**, celui qui paie Cornelius.
 - Choisissez la lecture seule si OpenAI le propose.
-- Saisissez-la dans l’administration de Cornelius (**Mise en route → Clés et jetons**), ou ajoutez-la dans le fichier `.env` puis redémarrez Cornelius. La valeur saisie dans l’administration passe avant celle du fichier.
+- Saisissez-la dans **Clés et accès** sous **Clé Admin OpenAI (lecture des coûts)**, ou ajoutez-la dans le fichier `.env` puis redémarrez Cornelius. La valeur saisie dans l’administration passe avant celle du fichier.
 
 ```ini
 CORNELIUS_OPENAI_ADMIN_KEY=votre-cle-admin

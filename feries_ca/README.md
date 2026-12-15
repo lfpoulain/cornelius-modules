@@ -2,7 +2,7 @@
 
 Le module Jours fériés au Canada donne **le prochain jour férié et les suivants** de votre province ou territoire, ou ceux du calendrier fédéral si votre employeur le suit, d’après [canada-holidays.ca](https://canada-holidays.ca). Cette fiche s’adresse à la personne qui règle le miroir et à celle qui lit le code du module (identifiant `feries_ca`).
 
-Le module Vacances et jours fériés livré pour la France (`vacances`) ne convient pas au Canada : autres jours, autre source.
+Pour la France, installez le module [Vacances et jours fériés](../vacances/README.md).
 
 ## Ce que fait le module
 
@@ -22,7 +22,7 @@ Le module Vacances et jours fériés livré pour la France (`vacances`) ne convi
 | --- | --- | --- |
 | Jours fériés par province et territoire, et des employeurs fédéraux | [canada-holidays.ca](https://canada-holidays.ca/api) (`/api/v1/provinces/{code}`, `/api/v1/holidays?federal=true`) | Gratuit, sans jeton. Site bénévole et non officiel, code sous licence MIT ([pcraig3/hols](https://github.com/pcraig3/hols)) ; les dates sont des faits publics repris des sources officielles, sans licence propre. Chaque province renvoie aussi le lien de sa source officielle (CNESST pour le Québec) |
 
-Deux requêtes par relevé (l’année en cours et la suivante), gardées un jour en cache.
+Un relevé reste valable 12 heures. Chaque collecte demande l’année en cours et la suivante. Cornelius peut réutiliser les réponses HTTP pendant 10 minutes au plus entre plusieurs sources.
 
 ## Réglages d’une source
 

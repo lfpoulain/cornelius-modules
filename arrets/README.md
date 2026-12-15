@@ -10,7 +10,7 @@ Le module Arrêts et itinéraires donne les lignes qui desservent un arrêt de S
 - L’échéance vaut pour **n’importe quel trajet de Suisse**, pas seulement maison → bureau : « Bel-Air > Genève à 10 h » est accepté, et c’est la même carte qui revient.
 - La ville est facultative : vide, la recherche porte sur toute la Suisse. C’est ce qui permet une source « Lausanne » et une source « Suisse » sur le même module.
 - Quand il n’y a aucun départ, la carte le dit au lieu d’inventer une valeur.
-- Les données restent en cache 45 secondes, le temps que les questions rapprochées ne redemandent pas le flux.
+- Pour des demandes identiques, Cornelius garde en cache les départs d’un arrêt jusqu’à 45 secondes, les itinéraires jusqu’à 30 secondes et les recherches de lieux jusqu’à 10 minutes.
 
 ## Source
 

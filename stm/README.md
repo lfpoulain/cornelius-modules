@@ -13,7 +13,7 @@ Le module Transports STM couvre la **région métropolitaine de Montréal, au Qu
 - **Sans clé** : l’horaire de Transitous, sans avis ni temps réel. La carte d’un trajet de la STM le dit : « Horaire seulement : sans clé STM, ni avis ni temps réel. »
 - Parmi les itinéraires proposés, le module retient celui qui arrive le plus tôt. « Le prochain » est le premier départ qu’on peut attraper, marche jusqu’à la station comprise.
 - Rien n’est inventé : sans durée chez Transitous, aucune durée n’est dite ; sans passage à attraper, le module le dit sans promettre de départ.
-- Les données restent en cache 1 minute ; le flux temps réel, 30 secondes ; l’état du service, 3 minutes.
+- Chaque question relance le calcul de l’itinéraire et la recherche des départs. Cornelius garde les résultats de la recherche d’adresse jusqu’à 10 minutes.
 
 La mécanique commune (géocodage, itinéraire, passages, phrase et carte) est dans [`_lib/transitous.ts`](../_lib/transitous.ts) ; ce qui est propre à la STM (avis, temps réel, décodeur GTFS-RT [gtfs-rt.ts](gtfs-rt.ts)) reste dans ce module.
 
@@ -33,20 +33,20 @@ Le lieu de départ est dit selon son genre : « à la station Berri-UQAM », « 
 
 ## Clé d’API de la STM (facultative)
 
-Le module fonctionne sans clé. La clé de la STM, obtenue en créant un compte sur son portail des développeurs, apporte deux plus pour les trajets de la STM :
+Avec **Transports STM 1.0.1** et **Cornelius 0.4.1** ou leurs versions ultérieures, vous pouvez ajouter une source sans clé et consulter les horaires. Si l’un des deux est plus ancien, l’administration exige la clé pour ajouter une source.
 
-- l’**état du service** : les avis en cours sur la ligne (interruption, ouverture tardive, détour), dits à la fin de la réponse ;
-- le **temps réel des autobus** (GTFS-RT), avec Cornelius 0.4.0 ou plus récent.
+La clé donne accès à deux services supplémentaires pour les trajets de la STM.
 
-Chaque foyer demande la sienne : créez un compte sur le [portail des développeurs de la STM](https://portail.developpeurs.stm.info/apihub/#/signup) (présentation sur la [page Développeurs de la STM](https://www.stm.info/fr/a-propos/developpeurs)), activez-le, puis copiez l’« API key » de votre application (le secret partagé n’est pas utile). Saisissez-la dans la carte du module ou dans **Clés et jetons**, ou dans le fichier `.env`, puis redémarrez Cornelius :
+- Les **avis** en cours sur la ligne (interruption, ouverture tardive, détour) sont lus à la fin de la réponse.
+- Les **horaires en temps réel des autobus** (GTFS-RT) sont disponibles avec Cornelius 0.4.0 ou plus récent.
+
+Pour obtenir une clé, créez un compte sur le [portail des développeurs de la STM](https://portail.developpeurs.stm.info/apihub/#/signup) (présentation sur la [page Développeurs de la STM](https://www.stm.info/fr/a-propos/developpeurs)), activez-le, puis copiez l’« API key » de votre application (le secret partagé n’est pas utile). Saisissez-la dans la carte du module ou dans **Clés et accès**. Si vous préférez le fichier `.env`, ajoutez la ligne suivante et redémarrez Cornelius.
 
 ```ini
 CORNELIUS_STM_API_KEY=votre-cle
 ```
 
-L’état du service et le temps réel ne sont lus que lorsqu’une question de trajet est posée, jamais en tâche de fond, puis gardés 3 minutes et 30 secondes dans le cache de l’installation. Le décodage du flux temps réel (protobuf) est fait par le module, sans dépendance, pour les seuls voyages de l’arrêt. Clé refusée, quota atteint ou STM injoignable : la réponse reste celle de l’horaire, sans avis.
-
-L’administration de Cornelius (0.3.0 et 0.4.0) traite un jeton déclaré comme requis : tant que la clé manque, elle affiche « Jeton manquant » et grise « Ajouter une source ». Le module, lui, fonctionne sans clé.
+Le module interroge la STM à la demande. Cornelius garde les avis en cache jusqu’à 3 minutes et le flux temps réel jusqu’à 30 secondes. Le module décode lui-même le flux (protobuf) pour les seuls voyages de l’arrêt. Si la clé est refusée, le quota atteint ou la STM injoignable, il donne les horaires sans avis.
 
 ## Sources des données et licences
 

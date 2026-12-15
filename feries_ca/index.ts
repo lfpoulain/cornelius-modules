@@ -128,8 +128,8 @@ async function lire(context: AddonCollectContext<FeriesConfig>, path: string): P
     signal: context.signal,
     timeoutMs: 8000,
     maxBytes: 512 * 1024,
-    // La liste ne change qu'avec une nouvelle loi : un jour en cache suffit.
-    cacheMs: 24 * 3600_000,
+    // Les sources partagent la réponse pendant les 10 minutes permises par le cœur.
+    cacheMs: 10 * 60_000,
   });
   if (response.status === 429)
     throw new AddonCollectError('quota', 'canada-holidays.ca limite les demandes.', true);
@@ -275,7 +275,7 @@ function present(
 const addon: AddonDefinition<FeriesConfig, FeriesData> = {
   id: 'feries_ca',
   apiVersion: 1,
-  version: '1.0.0',
+  version: '1.0.1',
   minCoreVersion: '0.2.0',
   sourceLabel: 'canada-holidays.ca',
   display: {

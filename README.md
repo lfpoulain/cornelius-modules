@@ -5,7 +5,7 @@
 <h3>De nouvelles informations pour le miroir, mises à jour sans toucher à Cornelius.</h3>
 
 <p>
-  <a href="https://github.com/lfpoulain/Cornelius"><img alt="Pour Cornelius 0.2 ou plus récent" src="https://img.shields.io/badge/Cornelius-%E2%89%A5%200.2-3fb7a3?style=flat-square" /></a>
+  <a href="#-compatibilité"><img alt="Tous les modules dès Cornelius 0.5.0" src="https://img.shields.io/badge/Cornelius-0.5.0-3fb7a3?style=flat-square" /></a>
   <img alt="Contrat des modules v1" src="https://img.shields.io/badge/contrat-apiVersion%201-3fb7a3?style=flat-square" />
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-3fb7a3?style=flat-square&logo=nodedotjs&logoColor=white" />
   <img alt="En français" src="https://img.shields.io/badge/langue-fran%C3%A7ais-3fb7a3?style=flat-square" />
@@ -27,7 +27,7 @@
 
 [Cornelius](https://github.com/lfpoulain/Cornelius) est le miroir intelligent de la famille. Il répond à la voix et affiche des cartes : l’heure, la météo, le prochain bus… Ces informations viennent de **modules**.
 
-Cornelius livre ses modules de base avec lui. Ce dépôt accueille **tous les autres** : chacun est un dossier, Cornelius les charge au démarrage, et un `git pull` suffit à les mettre à jour, sans toucher au miroir.
+Cornelius livre ses modules de base avec lui. Ce dépôt réunit les modules que vous pouvez ajouter depuis **Administration → Installer des modules**. Avec **Cornelius 0.5.0** ou plus récent, vous pouvez tous les utiliser.
 
 ## 📦 Les modules
 
@@ -37,7 +37,7 @@ Cornelius livre ses modules de base avec lui. Ce dépôt accueille **tous les au
 | 🚌 **Arrêts et itinéraires**         | N’importe quel arrêt de Suisse : les lignes qui le desservent, le prochain départ de chacune, l’itinéraire avec correspondances et, à la voix, l’heure de départ pour arriver à une heure donnée ; la ville est facultative                                          | aucun                 | [arrets](arrets/README.md)                   |
 | 💸 **Dépenses OpenAI**               | Ce que coûte Cornelius chez OpenAI : mois, jour, 7 derniers jours et usages les plus chers, avec alerte de budget ; mois et jour du foyer                                                                                                                            | clé Admin OpenAI      | [depenses_openai](depenses_openai/README.md) |
 | 📜 **Éphéméride**                    | Ce qui s’est passé un jour comme aujourd’hui, l’anniversaire le plus rond d’abord, d’après Wikipédia                                                                                                                                                                 | aucun                 | [ephemeride](ephemeride/README.md)           |
-| 🖼️ **Immich**                        | Les souvenirs du jour (« ce jour-là ») ou une sélection de la photothèque du foyer, et la recherche de photos par mots-clés (CLIP), d’après un serveur Immich                                                                                                        | clé API Immich        | [immich](immich/README.md)                   |
+| 🖼️ **Immich**                        | Les souvenirs du jour, les dernières photos et la recherche par mots-clés (CLIP) sur un serveur Immich avec une clé partagée ou par source. La carte affiche les dates, les noms de fichiers et les lieux. Cornelius 0.5.0                                           | clé API Immich        | [immich](immich/README.md)                   |
 | 🎉 **Jours fériés au Canada**        | Le prochain jour férié et les suivants d’une province ou d’un territoire, ou des employeurs fédéraux ; compte à rebours sur le miroir ; d’après canada-holidays.ca                                                                                                   | aucun                 | [feries_ca](feries_ca/README.md)             |
 | 🍁 **Météo Canada**                  | Conditions actuelles, prévisions et avertissements d’Environnement Canada pour une ville canadienne, avec icônes (émojis sur un cœur qui ne les dessine pas)                                                                                                         | aucun                 | [meteo_canada](meteo_canada/README.md)       |
 | 🌦️ **Météo libre**                   | Les prévisions du jour et des jours suivants pour un lieu (latitude, longitude), d’après Open-Meteo : températures, temps, pluie, vent                                                                                                                               | aucun                 | [meteo_libre](meteo_libre/README.md)         |
@@ -45,7 +45,7 @@ Cornelius livre ses modules de base avec lui. Ce dépôt accueille **tous les au
 | 🗑️ **Poubelles**                     | Quel bac sortir et quand, d’après le calendrier de la commune écrit en toutes lettres, encombrants compris ; rappel la veille au soir                                                                                                                                | aucun                 | [poubelles](poubelles/README.md)             |
 | ⛽ **Prix des carburants**           | Les prix d’une station-service, carburant principal d’abord ou celui demandé (« et le SP98 ? ») ; station trouvée par commune ou code postal                                                                                                                         | aucun                 | [carburants](carburants/README.md)           |
 | ⛽ **Prix des carburants au Québec** | Les prix de votre station préférée et le meilleur prix de chaque carburant autour d’un code postal, avec la station et son adresse, en dollars (ordinaire, super, diesel, un ou plusieurs) ; bannières exclues au choix (« Costco ») ; d’après la Régie de l’énergie | aucun                 | [carburants_qc](carburants_qc/README.md)     |
-| 📻 **Radio**                         | Fait jouer un poste sur le miroir, par son nom (« mets France Inter ») ou au hasard dans un genre ; flux direct ou HLS (selon la version de Cornelius) ; Cornelius 0.4.1                                                                                             | clé Radio gratuite    | [radio](radio/README.md)                     |
+| 📻 **Radio**                         | Fait jouer un poste sur le miroir, par son nom (« mets France Inter ») ou au hasard dans un genre. Flux directs dès Cornelius 0.4.1, HLS dès 0.5.0                                                                                                                   | clé Radio gratuite    | [radio](radio/README.md)                     |
 | 🚗 **Temps de trajet**               | L’heure d’arrivée estimée d’un trajet en voiture, avec le trafic en direct ; lieux nommés ou adresses                                                                                                                                                                | clé TomTom (gratuite) | [tempsdetrajet](tempsdetrajet/README.md)     |
 | 📰 **Titres de l’actualité**         | Les premiers titres d’un journal, d’après son flux RSS ou Atom (franceinfo par défaut)                                                                                                                                                                               | aucun                 | [actu](actu/README.md)                       |
 | 🚌 **Transports RTC**                | Région de Québec : le prochain autobus du RTC vers une destination, la durée du trajet et le départ suivant, selon l’horaire ; d’après Transitous                                                                                                                    | aucun                 | [rtc](rtc/README.md)                         |
@@ -60,35 +60,33 @@ Livrés avec Cornelius, et donc absents d’ici : Heure, Météo, Transports, Ra
 
 ## 🚀 Installer
 
-Clonez ce dépôt **à côté** du dossier de Cornelius :
+### Depuis l’administration (Cornelius 0.4.0 ou plus récent)
+
+1. Ouvrez **Administration → Installer des modules**. Sur le dépôt officiel **cornelius-modules**, cliquez sur **Vérifier ce dépôt** si le catalogue n’est pas encore affiché.
+2. Cliquez sur **Installer** pour chaque module souhaité, puis sur **Redémarrer Cornelius**.
+3. Dans **Modules**, ouvrez le module. Si une clé commune est exigée, saisissez-la dans sa carte. Cliquez sur **Ajouter une source**, choisissez son propriétaire (le foyer ou une personne) et suivez la fiche du module pour compléter les réglages.
+
+Le catalogue indique quand un module demande une version plus récente du cœur. Dans ce cas, mettez d’abord Cornelius à jour.
+
+### Depuis un clone local (développement)
+
+Depuis le dossier de Cornelius, clonez ce dépôt dans le dossier voisin puis redémarrez Cornelius.
 
 ```bash
-git clone https://github.com/lfpoulain/cornelius-modules.git
+git clone https://github.com/lfpoulain/cornelius-modules.git ../cornelius-modules
 ```
 
-```text
-📁 GitHub/
-├── 📁 cornelius/            le miroir, avec ses modules livrés (addons/)
-└── 📁 cornelius-modules/    ce dépôt : un dossier par module
-```
+Le cœur charge tous les modules compatibles de ce dossier au démarrage. Pour le ranger ailleurs, indiquez son chemin dans le fichier `.env` de Cornelius avec `CORNELIUS_MODULES_DIR`. Les refus de chargement apparaissent sous **Modules → Module non chargé**.
 
-Redémarrez Cornelius. Les modules apparaissent dans **Administration → Modules**, avec leur nom et leur icône, à côté des modules livrés. Ils se règlent comme eux : une ou plusieurs sources, un propriétaire, un jeton si le fournisseur en demande un.
-
-> [!TIP]
-> Pour ranger ce dépôt ailleurs, indiquez son chemin dans le `.env` de Cornelius : `CORNELIUS_MODULES_DIR=/chemin/vers/cornelius-modules`.
+> [!IMPORTANT]
+> À identifiant égal, la version installée depuis le catalogue a priorité sur le clone local. Pour essayer votre copie, désinstallez ce module dans le catalogue et redémarrez Cornelius. Les sources sont conservées.
 
 ## 🔄 Mettre à jour
 
-```bash
-git -C cornelius-modules pull
-```
+- Pour les modules installés depuis le **catalogue**, ouvrez **Installer des modules** et cliquez sur **Vérifier ce dépôt**, puis sur **Mettre à jour le dépôt** si une mise à jour est proposée. Si un module installé demande une version plus récente du cœur, mettez d’abord Cornelius à jour.
+- Pour actualiser un **clone local**, placez-vous dans le dossier de Cornelius et lancez `git -C ../cornelius-modules pull` ou adaptez le chemin au dossier choisi.
 
-Redémarrez ensuite Cornelius : les modules ne sont lus qu’au démarrage. Les sources déjà réglées sont gardées, et reprises si la forme des réglages a changé.
-
-> [!IMPORTANT]
-> Les modules 1.1.0 demandent **Cornelius 0.2.0** : mettez Cornelius à jour avant, ou en même temps que ce dépôt.
-
-Un module qui demande une version de Cornelius plus récente que celle installée n’est pas chargé. L’administration l’indique en bas de **Modules**, sous « Module non chargé », avec la version attendue : il suffit alors de mettre Cornelius à jour.
+Dans les deux cas, redémarrez Cornelius pour charger les nouvelles versions. Les sources déjà configurées sont conservées.
 
 ## 🧩 Créer un module
 
@@ -104,13 +102,22 @@ Le gabarit `_template` est un module complet relié à un fournisseur fictif, av
 | `npm run check`  | Vérifie les types contre le contrat de Cornelius                                                                                           |
 | `npm run format` | Met le code en forme, avec les règles de Cornelius                                                                                         |
 
-Rien à installer ici : ces commandes utilisent les outils du Cornelius voisin, où `npm ci` doit avoir été lancé. S’il est rangé ailleurs, indiquez son dossier dans `CORNELIUS_DIR`.
+Pour vérifier l’ensemble du dépôt, utilisez **Cornelius 0.5.0 ou plus récent** avec Node.js 24 (à partir de 24.2.0). Lancez `npm ci` dans le dossier de Cornelius. Les commandes ci-dessus utilisent ses outils et ne nécessitent aucune installation dans ce dépôt. Si Cornelius est ailleurs que dans `../cornelius`, indiquez son dossier dans `CORNELIUS_DIR`.
 
 Le pas à pas complet est dans [Créer un module](docs/creer-un-module.md), et la façon de proposer un module dans [Contribuer](CONTRIBUTING.md).
 
 ## 🔗 Compatibilité
 
-Un module dépend de Cornelius par trois alias, toujours résolus vers le Cornelius qui le charge :
+Chaque module indique la version minimale du cœur dans `minCoreVersion`. Le numéro de version du module évolue indépendamment de celui de Cornelius.
+
+| Module | Cornelius requis |
+| --- | --- |
+| [Immich](immich/README.md) | 0.5.0 pour les clés par source (`perSource`) |
+| [Radio](radio/README.md) | 0.4.1 pour les flux directs, 0.5.0 pour le HLS |
+| [Transports STM](stm/README.md) | 0.2.0 avec clé, 0.4.0 pour les passages en temps réel avec clé, 0.4.1 pour ajouter une source sans clé |
+| Autres modules de ce dépôt | 0.2.0 |
+
+Un module dépend de Cornelius par trois alias, toujours résolus vers le Cornelius qui le charge.
 
 | Alias                   | Contenu                                                                                                                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +126,7 @@ Un module dépend de Cornelius par trois alias, toujours résolus vers le Cornel
 | `#cornelius/testing`    | Pour les tests : `createTestModule` (le module dans le vrai cœur, horloge et réseau simulés), et `validateAddonDefinition`, `openDatabase`, `AddonRepository`, `AddonRuntime` |
 
 - `apiVersion: 1` est le contrat. Il ne change qu’en cas de rupture : un module d’une autre version est refusé.
-- `minCoreVersion`, facultatif, est la version minimale de Cornelius pour un module qui s’appuie sur un ajout récent du cœur. Les modules de ce dépôt demandent `'0.2.0'` : présentation dans l’administration, listes du formulaire, précisions à la voix, fuseau du foyer, affichage recalculé à l’heure dite. Un module qui s’appuie sur un ajout plus récent demande sa version, par exemple `'0.4.1'` pour un jeton facultatif ou un outil de lecture (radio, podcast).
+- Pour un nouveau module, choisissez `minCoreVersion` selon les [fonctions indispensables](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#versions-et-migrations). Si le module propose un mode de fonctionnement sur un cœur plus ancien, décrivez ses limites dans sa fiche.
 - Un module externe ne remplace jamais un module livré : s’il en reprend l’identifiant, il est refusé.
 
 Les règles complètes vivent dans Cornelius, à côté du code qu’elles décrivent : [référence du contrat des modules](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md).
@@ -128,7 +135,7 @@ Les règles complètes vivent dans Cornelius, à côté du code qu’elles décr
 
 - 🧑‍💻 Un module s’exécute dans le serveur de Cornelius, avec les mêmes droits que lui : n’installez que des modules dont vous avez lu le code ou connaissez l’auteur.
 - 🌐 Le cœur leur impose son client HTTP (adresses http(s) sans identifiants, trois redirections au plus et jamais vers une adresse non chiffrée, réponses bornées) et valide tout ce qu’ils renvoient.
-- 🔑 Leurs jetons restent dans le `.env` ou l’administration de Cornelius, jamais dans ce dépôt.
+- 🔑 Les clés saisies dans l’administration sont stockées dans la base locale de Cornelius. Une clé propre à la source passe avant la clé commune du module, qui passe elle-même avant la variable du fichier `.env`. Ne mettez aucune clé dans ce dépôt.
 
 ## 🧾 Services tiers
 

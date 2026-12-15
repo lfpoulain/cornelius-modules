@@ -197,7 +197,7 @@ export const vehiculeDit = (leg: Leg) => vehiculeDuReseau(leg, reseau);
 const addon: AddonDefinition<TrajetConfig, TrajetData> = {
   id: 'stm',
   apiVersion: 1,
-  version: '1.0.0',
+  version: '1.0.1',
   minCoreVersion: '0.2.0',
   sourceLabel: 'Transitous et état du service STM',
   display: {
@@ -230,7 +230,8 @@ const addon: AddonDefinition<TrajetConfig, TrajetData> = {
       env: 'CORNELIUS_STM_API_KEY',
       label: 'une clé d’API de la STM',
       url: 'https://portail.developpeurs.stm.info/apihub/#/signup',
-      note: 'facultative : avis et temps réel',
+      optional: true,
+      note: 'Pour les avis et le temps réel',
     },
   ],
   configVersion: 1,

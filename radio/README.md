@@ -20,7 +20,7 @@ Le module a besoin d’une clé Radio, gratuite, une par adresse courriel, à ob
 CORNELIUS_RADIO_KEY=votre-clé
 ```
 
-Ensuite, la clé se gère dans **Clés et accès**, section **Modules**, carte **Clé Radio**, toujours visible : **Remplacer** pour en saisir une nouvelle, **Effacer** pour la supprimer, et le lien **Obtenir la clé sur radio.jokobee.com** pour en demander une à tout moment.
+Dans **Clés et accès**, la ligne **Clé Radio** permet de remplacer la clé ou d’effacer une valeur enregistrée dans l’administration. En cas d’effacement, la clé du fichier `.env` reprend effet si elle existe.
 
 Une clé sert à un seul Cornelius à la fois : utilisée par un autre Cornelius (une autre adresse) dans la dernière demi-heure, elle est refusée. Questions : radio@jokobee.com.
 
@@ -51,11 +51,11 @@ Ce service n’appartient pas au projet Cornelius : sa disponibilité, ses condi
 
 ## Limites
 
-- **HLS** (Radio-Canada, ICI Musique, FIP, CBC Music) : rendu tel quel, avec une version de Cornelius qui lit le HLS. Avec une version plus ancienne, Cornelius dit simplement : « Le format de diffusion de ce poste n’est pas pris en charge pour le moment. »
+- Les flux directs nécessitent **Cornelius 0.4.1** ou plus récent. La lecture **HLS** (Radio-Canada, ICI Musique, FIP, CBC Music) nécessite **Cornelius 0.5.0** ou plus récent.
 - **http, listes m3u ou pls** : « Le format de diffusion de ce poste n’est pas pris en charge pour le moment », sans réessayer.
 - 100 demandes par clé et par jour, et des limites par adresse : largement assez pour un foyer.
 - Un poste dont le flux ne répond pas en ce moment : Cornelius le dit à la lecture (« Flux introuvable », « Le flux est injoignable ») ; un nom inconnu : « Aucun poste … disponible ».
-- Le miroir seulement : les satellites ne jouent pas encore la radio.
+- Les satellites ne jouent pas la radio. Si votre version de Cornelius propose la lecture sur une enceinte Home Assistant, elle peut y envoyer les flux directs. Les flux HLS de ce module restent sur le miroir.
 - **Conditions d’utilisation** : l’annuaire des postes est réservé à l’usage personnel avec Cornelius. Sa copie, son aspiration ou sa revente sont interdites, et une clé peut être coupée en cas d’abus. Les flux restent soumis aux conditions de leurs diffuseurs.
 
 ## Outil vocal

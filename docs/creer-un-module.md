@@ -4,12 +4,15 @@ Ce tutoriel construit pas à pas, dans ce dépôt, un module d’informations à
 
 Un module d’informations lit une source, garde des données propres et fournit la réponse orale et la carte. Pour déclencher une action (ouvrir un portail), utilisez plutôt une [commande HTTP](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/README.md#les-commandes-http) de Cornelius : aucun code n’est nécessaire.
 
-Ce tutoriel construit une lecture ordinaire, la même à chaque appel et gardée en cache. Pour un module qui répond à une question libre (chercher dans des documents, interroger un service), suivez les mêmes étapes, puis déclarez un [outil à la demande](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#loutil-à-la-demande) : `collect` reçoit alors la question dans `context.query`. Le module livré [Ragator](https://github.com/lfpoulain/Cornelius/blob/main/addons/ragator/index.ts) en est l’exemple. Pour faire écouter une radio, un podcast ou un son sur le miroir, déclarez un [outil de lecture](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#loutil-de-lecture) (`play: true`, Cornelius 0.4.1) : `collect` rend alors une demande `playback` (flux `https://` direct, titre, logo), et Cornelius la joue, l’affiche et la pilote (arrêter, reprendre, volume).
+Le gabarit propose une lecture ordinaire, dont le relevé reste en cache. Deux variantes permettent de répondre à d’autres besoins.
+
+- Pour répondre à une question libre, déclarez un [outil à la demande](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#loutil-à-la-demande). Comme dans [Ragator](https://github.com/lfpoulain/Cornelius/blob/main/addons/ragator/index.ts), `collect` reçoit la question dans `context.query`.
+- Pour faire écouter une radio ou un podcast sur le miroir, déclarez un [outil de lecture](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#loutil-de-lecture) (`play: true`). Quand `context.play` vaut `true`, `collect` rend une demande `playback` avec l’adresse HTTPS du flux audio direct (Cornelius 0.4.1) ou de la liste HLS (`.m3u8`, `kind: 'live'`, Cornelius 0.5.0). Le cœur pilote la lecture. Voir [Radio](../radio/index.ts).
 
 ## Avant de commencer
 
-- Cornelius 0.2.0 ou plus récent est cloné **à côté** de ce dépôt, dans `../cornelius`, et `npm ci` y a été lancé. Ailleurs, indiquez son dossier dans `CORNELIUS_DIR`.
-- Rien à installer ici : `npm test`, `npm run check` et `npm run format` utilisent les outils de Cornelius.
+- Clonez la branche `main` de Cornelius **à côté** de ce dépôt, dans `../cornelius`. Pour vérifier tout le dépôt, y compris les clés par source d’[Immich](../immich/index.ts), il faut Cornelius 0.5.0 ou plus récent. La [version minimale de chaque module](#9-déclarer-la-version-de-cornelius-nécessaire) peut être plus ancienne.
+- Dans Cornelius, utilisez la version de Node.js indiquée dans `.nvmrc` et lancez `npm ci`. Rien à installer ici. Les commandes de ce dépôt utilisent les outils du cœur voisin. Si Cornelius est ailleurs, indiquez son dossier dans `CORNELIUS_DIR`.
 - Le dossier `_lib/` réunit le code partagé par les modules : `flux.ts` (flux RSS et Atom, texte coupé, ancienneté), `temps.ts` (jour civil, minuit suivant, heure murale dans le fuseau du foyer) et `transitous.ts` (trajets en transport en commun d’après Transitous, pour les modules de transport du Québec).
 
 ## 1. Copier le gabarit
@@ -39,9 +42,9 @@ Vous obtenez :
 
 Dans `index.ts`, le champ `id` doit être **identique au nom du dossier**. Il commence par une lettre minuscule, puis contient au plus 31 minuscules, chiffres ou `_` (motif `^[a-z][a-z0-9_]{0,31}$`). Pas de tiret : un dossier `parking-gare` serait ignoré sans message, alors que `parking_gare` convient.
 
-L’identifiant ne doit pas être celui d’un module livré avec Cornelius (`clock`, `weather`, `transit`, `ragator`) : le module externe serait refusé, et le module livré resterait en place.
+Cornelius refuse les identifiants des modules livrés (`clock`, `weather`, `transit`, `ragator`) et ceux [réservés aux outils du cœur](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#la-définition-addondefinition) (`agents`, `alarms`, `home_assistant`, `http`, `image`, `mail`, `memory`, `ui`, `vision`, `web`).
 
-Le gabarit déclare déjà `id: 'parking'`. Pour un dossier d’un autre nom, changez `id` et la valeur de `sources` dans `present` : sinon le module est refusé au démarrage (« identifiant « parking » différent du dossier. »).
+Le gabarit déclare déjà `id: 'parking'`. Si le dossier porte un autre nom, changez `id` pour que le module soit accepté au démarrage. Adaptez aussi les mentions du fournisseur dans `sources` de `present`.
 
 Remplacez ensuite les éléments fictifs : `sourceLabel` (le nom du fournisseur, affiché sur les cartes), `baseUrl`, le `provider` renvoyé par `collect`, les types `ParkingConfig` et `ParkingData`, les textes.
 
@@ -52,7 +55,7 @@ Pour les imports :
 - les imports locaux gardent l’extension `.js` (`./index.js`) ;
 - les fichiers JSON s’importent avec `with { type: 'json' }`.
 
-L’outil vocal prend le nom `<id>__read` : ici `parking__read`.
+Le nom de l’outil vocal associe l’identifiant du module et le champ `name` de l’outil, par exemple `parking__read` ou `radio__ecouter`.
 
 ## 3. Présenter le module dans l’administration
 
@@ -132,9 +135,14 @@ Il n’y a pas d’éditeur pour un objet hors d’une liste, ni pour une liste 
 
 `configDefaults` (dans `index.ts`) préremplit le formulaire de création. Il ne complète pas une configuration existante. Si la forme des réglages change, augmentez `configVersion` et écrivez `configMigrate`, qui reprend les sources déjà réglées (voir le module Poubelles, passé d’un champ par bac à une liste).
 
-`data.schema.json` décrit les données normalisées que `collect` renvoie. Le serveur les vérifie après chaque lecture : des données non conformes sont refusées comme « mal formées ». Déclarez `additionalProperties: false`, les champs requis, et des bornes.
+`data.schema.json` décrit les données normalisées que `collect` renvoie. Le serveur les vérifie après chaque lecture. Déclarez `additionalProperties: false`, les champs requis et des bornes. Si la forme ou le sens des données change, augmentez `dataVersion` pour écarter les anciens relevés, même en cas de panne.
 
-Ni les réglages ni les données ne contiennent de secret. Un jeton se déclare à part (voir la [référence](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#les-secrets)).
+### Déclarer un jeton
+
+Déclarez les [jetons](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#les-secrets) dans `secrets`, hors des réglages et des données. Dans `collect`, lisez `context.secret(name)`. Si le jeton est requis et manque, levez une erreur `config_invalid`.
+
+- Avec `optional: true`, l’ajout d’une source reste possible sans jeton. Le module doit alors fournir les fonctions disponibles et indiquer ce qui manque. Une simple mention « facultatif » dans `note` ne suffit pas.
+- Avec `perSource: true`, chaque source peut avoir son propre jeton, comme dans [Immich](../immich/index.ts). À défaut, le cœur utilise celui du module, saisi dans l’administration ou lu dans `.env`. La recherche assistée (`search.find`) ne connaît que le jeton du module.
 
 ## 5. Écrire la collecte
 
@@ -152,7 +160,7 @@ const response = await context.http.fetch({
 
 Le client du cœur suit jusqu’à trois redirections d’un GET, respecte l’encodage annoncé, et se présente avec un User-Agent « Cornelius/x.y.z ». Deux options utiles :
 
-- `cacheMs` (10 minutes au plus) partage une réponse entre les sources et les recherches : pour un gros fichier commun, comme le catalogue et l’état d’un réseau de vélos dans le module [Vélos](../velos/index.ts) ;
+- `cacheMs` partage une réponse HTTP 200 entre sources et modules pendant 10 minutes au plus, pour des GET identiques. Réservez-le aux données communes comme le catalogue du module [Vélos](../velos/index.ts).
 - `response.truncated` dit que la réponse a été coupée à `maxBytes` : le module DEVRAIT le dire, comme l’[Agenda](../agenda/index.ts) (« Agenda incomplet »).
 
 Traduisez chaque statut en une erreur `AddonCollectError` avec un message court et compréhensible. La réponse n’a pas de propriété `ok`, et `json()` lève une exception sur un texte illisible :
@@ -181,7 +189,7 @@ return {
 
 N’inventez jamais de valeur : une panne n’est pas « zéro place ». Quand la source répond sans **rien à signaler** (aucun passage cette nuit, rien de publié), renvoyez `empty: true` : le cœur appellera quand même `present`, qui le dira. Les codes d’erreur sont listés dans la [référence](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#les-erreurs-de-collecte).
 
-La fraîcheur `freshMs` va de 5 secondes à 24 heures. Pour une donnée du jour, renvoyez `freshMs` jusqu’à minuit, comme l’[Éphéméride](../ephemeride/index.ts).
+Pour une lecture ordinaire, `freshMs` fixe la validité du relevé de la source, indépendamment du cache HTTP. Le cœur borne cette durée entre 5 secondes et 24 heures à partir de la fin de la collecte. Pour une donnée du jour, renvoyez `freshMs` jusqu’à minuit, comme l’[Éphéméride](../ephemeride/index.ts).
 
 ## 6. Présenter la carte et la réponse orale
 
@@ -256,17 +264,28 @@ arguments: {
 },
 ```
 
-Sans argument, la lecture est ordinaire, avec cache. Avec un argument, c’est une lecture à la demande : rien n’est mis en cache ni enregistré. `collect` doit tenir compte de l’argument dans ses données, car `present` ne voit que le relevé. Voir l’[Agenda](../agenda/index.ts) (`debut`, `jours`) et les [Carburants](../carburants/index.ts) (`carburant`).
+Avec au moins un argument différent de `null`, une question (`query`) ou un outil de lecture (`play`), chaque appel lance sa collecte, sans réutiliser ni remplacer le relevé de la source, même en cas de panne. Le cache HTTP `cacheMs` reste indépendant. Dans les autres cas, la lecture est ordinaire.
+
+`collect` doit tenir compte de l’argument dans ses données, car `present` ne voit que le relevé. Voir l’[Agenda](../agenda/index.ts) (`debut`, `jours`) et les [Carburants](../carburants/index.ts) (`carburant`).
 
 ## 9. Déclarer la version de Cornelius nécessaire
 
-Le contrat `apiVersion: 1` ne change pas sans prévenir, mais Cornelius ajoute des fonctions compatibles. `display`, `arguments`, `refreshAt`, `context.timeZone`, les listes du formulaire, `cacheMs` et `createTestModule` sont arrivés avec Cornelius 0.2.0 : un module qui s’en sert le déclare.
+Gardez `apiVersion: 1` et fixez `minCoreVersion` à la version la plus récente dont le module a besoin.
+
+| Cornelius | Fonctions disponibles à partir de cette version |
+| --- | --- |
+| 0.2.0 | `display`, `arguments`, `refreshAt`, `context.timeZone`, listes du formulaire, `cacheMs`, `createTestModule` |
+| 0.4.0 | Icônes de carte, lecture binaire avec `response.bytes()` |
+| 0.4.1 | Jeton facultatif (`optional`), lecture audio (`play`, `playback`) |
+| 0.5.0 | Jeton par source (`perSource`), lecture des flux HLS (`.m3u8`) |
+
+Le gabarit n’utilise que les ajouts de 0.2.0.
 
 ```ts
 minCoreVersion: '0.2.0',
 ```
 
-Sur un Cornelius plus ancien, le module est alors refusé au démarrage avec la raison (« nécessite Cornelius 0.2.0 ou plus récent (installé : 0.1.0). ») au lieu d’échouer à la première lecture. La version installée est celle du `package.json` de Cornelius ; le tableau des versions est dans la [référence](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#versions-et-migrations).
+Cornelius compare ce minimum à son `package.json`. Si le cœur est trop ancien, il refuse l’installation depuis le catalogue ou le chargement du module local. Si une fonction est facultative, testez et documentez le fonctionnement sur les versions antérieures. Par exemple, [Radio](../radio/README.md) peut jouer les flux directs dès 0.4.1, et les listes HLS dès 0.5.0. Voir la [référence](https://github.com/lfpoulain/Cornelius/blob/main/docs/modules/reference.md#versions-et-migrations).
 
 ## 10. Tester
 
@@ -287,7 +306,7 @@ assert.deepEqual(f.contract(result), []);
 - `f.ambient()` donne l’affichage permanent ; `f.configure(…)` change les réglages ; `f.calls` liste les requêtes envoyées.
 - `f.contract(résultat)` liste les écarts au contrat : définition, relevé, carte, affichage permanent et résultat d’outil.
 
-Adaptez `addon.test.ts` et la réponse fictive au vrai fournisseur, sans oublier l’adresse attendue dans le premier test. Les tests du gabarit vérifient déjà le contrat, le cache, les lectures simultanées, la valeur zéro, la panne initiale, le repli sur le dernier relevé, la réponse mal formée et la source inconnue. Enregistrez de vraies réponses quand les données sont publiques ; pour la presse, écrivez des articles fictifs au format exact du flux.
+Adaptez `addon.test.ts` et la réponse fictive au vrai fournisseur, sans oublier l’adresse attendue dans le premier test. Les tests du gabarit vérifient déjà le contrat, le cache, les lectures simultanées, la valeur zéro, la panne initiale, le repli sur le dernier relevé, la réponse mal formée et la source inconnue. Enregistrez de vraies réponses quand les données sont publiques. Pour la presse, écrivez des articles fictifs au format exact du flux. Si le module déclare un jeton, testez les cas où il est absent, refusé et accepté, avec des valeurs fictives.
 
 ```sh
 npm test
@@ -299,25 +318,29 @@ npm run format
 
 ## 11. Installer et essayer
 
-1. Redémarrez Cornelius : les modules ne sont lus qu’au démarrage. Il charge ce dépôt s’il est cloné à côté de lui (ou dans `CORNELIUS_MODULES_DIR`).
-2. Ouvrez **Modules**. Le module apparaît dans son groupe, sous son nom et son icône (`display`), avec le badge « À configurer ». S’il est refusé, l’encadré « Module non chargé », en bas de la page, donne la raison (« identifiant … différent du dossier », « icône « … » inconnue »…).
+Pour installer un module publié, utilisez **Installer des modules** dans l’administration. Pour essayer votre code local, placez ce dépôt à côté de Cornelius ou renseignez `CORNELIUS_MODULES_DIR` dans le `.env` de Cornelius.
+
+**La version installée depuis le catalogue a priorité sur la copie locale.** Si le module y est déjà installé, désinstallez-le depuis cette rubrique pour essayer votre copie. Les sources sont conservées.
+
+1. Redémarrez Cornelius après chaque modification. Les modules ne sont lus qu’au démarrage.
+2. Ouvrez **Modules**. Le module apparaît dans son groupe sous son nom et son icône (`display`). Si le module exige un jeton commun, saisissez-le dans sa carte avant de créer la source. En cas de refus au chargement, l’encadré « Module non chargé » donne la raison en bas de la page.
 3. Cliquez sur le nom du module pour le déplier, puis sur **Ajouter une source**. Remplissez le formulaire et cliquez sur **Ajouter**. Une valeur refusée par `config.schema.json` est signalée sous son champ, ou sous sa case dans une liste (par exemple « Format invalide. »).
-4. Cliquez sur **Tester** : avec un vrai fournisseur, c’est un vrai appel, sans passer par le cache. Le résultat s’affiche sous la source : « Réponse À jour · … », ou « Échec. » suivi du message de `collect` (« Échec. Introuvable : Parking introuvable. »). Tant que l’adresse fictive du gabarit est en place, le test échoue. Sous le nom de la source, l’aperçu reprend la valeur et le sous-titre de la carte.
-5. Si le module déclare `ambient`, activez **Afficher en permanence sur le miroir** dans la source : la valeur apparaît sur le miroir dès qu’une présence est confirmée devant la caméra.
+4. Cliquez sur **Tester**. Le cœur force une collecte ordinaire, même si le relevé est frais. Prévoyez une vérification utile sans `query`, `args` ni `play`. Le cache HTTP peut encore servir une réponse. Le résultat s’affiche sous la source. Avec l’adresse fictive du gabarit, le test échoue.
+5. Si le module déclare `ambient`, activez **Afficher en permanence sur le miroir**. Une source du foyer apparaît dès qu’une présence est confirmée, une source personnelle quand la personne est reconnue.
 6. En conversation, demandez l’information, avec ses précisions si l’outil déclare des arguments. La phrase proposée sous « Nom affiché » suit `display.spoken` (« les places de la gare »).
 
 ## 12. Liste de contrôle
 
-- [ ] Dossier et `id` identiques, différents des modules livrés ; le module se charge sans « Module non chargé ».
+- [ ] Dossier et `id` identiques, sans conflit avec les modules livrés ni les identifiants réservés. Le module se charge sans « Module non chargé ».
 - [ ] Imports par `#cornelius/addons`, `#cornelius/validation` et `#cornelius/testing`, aucun chemin vers `../cornelius/`.
 - [ ] `display` rempli : nom, description, icône de la liste, exemple, phrase vocale.
-- [ ] `minCoreVersion: '0.2.0'` dès qu’un ajout de 0.2.0 est utilisé, ou la version de l’ajout le plus récent (`'0.4.1'` pour un jeton `optional` ou un outil de lecture).
-- [ ] Outil de lecture : flux `https://` direct (ni m3u, ni pls, ni HLS), `kind` juste (`live` ou `file`), et la fiche dit vers quel service partent les demandes.
+- [ ] `apiVersion: 1` et `minCoreVersion` adapté aux fonctions indispensables. Les limites sur les versions antérieures sont documentées.
+- [ ] Pour la lecture audio, flux HTTPS direct (`live` ou `file`) ou liste HLS `.m3u8` (`live`), sans liste m3u ou pls. La fiche précise vers quel service partent les demandes.
 - [ ] Fournisseur fictif, adresse et textes du gabarit remplacés.
 - [ ] Champs de réglage avec `title`, `description` et bornes ; choix en liste déroulante ; valeurs par défaut vérifiées ; `configMigrate` si la forme a changé.
 - [ ] Collecte avec `context.http` et `context.signal`, réponse validée, erreurs explicites ; `cacheMs` pour un fichier commun ; `truncated` dit.
 - [ ] Jours et heures dans `context.timeZone` ; « rien à signaler » dit par `present` ; `refreshAt` si l’affichage dépend de l’heure.
-- [ ] Aucun secret dans les réglages, les données, les réponses fictives, les cartes ou le journal.
+- [ ] Jetons déclarés dans `secrets`, avec `optional` ou `perSource` selon le besoin. Aucun secret dans les réglages, les données, les réponses fictives, les cartes ou le journal.
 - [ ] Carte dans les limites, dernier relevé annoncé comme tel.
 - [ ] `ambient` présent seulement si l’affichage permanent a un sens.
 - [ ] Tests avec `createTestModule` ; `npm test`, `npm run check` et `npm run format:check` passent.
@@ -328,7 +351,7 @@ npm run format
 ## Avec un assistant de code
 
 ```text
-Crée un module Cornelius pour [besoin], identifiant [id] (minuscules, chiffres, « _ »),
+Crée un module Cornelius pour [besoin], identifiant [id] libre et non réservé,
 dans le dépôt cornelius-modules. Lis docs/creer-un-module.md, puis dans ../cornelius :
 docs/modules/reference.md, shared/addons.ts, server/addons/runtime.ts,
 server/addons/registry.ts et server/addons/testing.ts. Pars d'une copie de _template,
@@ -337,13 +360,14 @@ sans garder son fournisseur fictif. Inspire-toi du module le plus proche de ce d
 
 Source réelle : [documentation de l'API, adresses autorisées, format des réponses].
 Réglages : [champs, titres, descriptions, choix en liste, listes, valeurs par défaut].
-Jeton : [nom de la variable .env, jamais sa valeur ; la déclaration dans secrets suffit].
+Jeton : [nom de la variable .env, jamais sa valeur, requis ou facultatif, partagé ou par source].
 Lecture : [ordinaire avec read, arguments typés, outil à la demande avec query, ou outil de lecture avec play].
 Fraîcheur : [durée, et traitement d'une donnée déjà ancienne].
 Carte et oral : [faits prioritaires, comportement sans donnée, rien à signaler].
 Affichage permanent : [oui ou non ; metric ou list ; valeur et lignes ; refreshAt].
 
-Respecte le contrat v1 et ses limites ; déclare display et minCoreVersion 0.2.0.
+Respecte le contrat v1 et ses limites. Déclare display et fixe minCoreVersion selon
+les fonctions indispensables du module, d’après le tableau des versions du guide.
 Calcule jours et heures dans context.timeZone. Importe uniquement par
 #cornelius/addons, #cornelius/validation, #cornelius/testing et ../_lib. Ne modifie pas
 Cornelius : si le besoin dépasse le contrat, décris l'évolution nécessaire. Livre la

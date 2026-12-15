@@ -7,7 +7,7 @@ Le module Temps de trajet donne l’heure d’arrivée estimée d’un trajet en
 - Il répond à « à quelle heure j’arrive ? » et affiche une carte « Trajet » : l’heure d’arrivée en valeur principale, la durée du trajet, puis le retard dû au trafic, la durée sans trafic et la distance.
 - Le fournisseur choisit lui-même l’itinéraire le plus rapide au moment de la lecture. Le module ne compare pas d’itinéraires.
 - L’heure d’arrivée suppose un départ **maintenant** : c’est la durée du dernier relevé ajoutée à l’heure actuelle. Avec l’affichage permanent, elle avance à chaque minute sans nouvelle requête.
-- Le trafic est relevé au plus toutes les 5 minutes (`freshMs`). Le relevé n’est renouvelé que pendant qu’une personne est devant le miroir.
+- Le relevé de trafic reste valable 5 minutes (`freshMs`). Cornelius le renouvelle à la demande ou tant que la source reste visible en affichage permanent.
 
 ## Jeton requis
 
@@ -17,7 +17,7 @@ Le module a besoin d’une clé TomTom (gratuite à la date de rédaction, voir 
 CORNELIUS_TOMTOM_KEY=votre-cle
 ```
 
-Elle peut aussi se saisir dans **Clés et accès → Clés et jetons**. Elle n’est jamais écrite dans le code ni dans les réglages d’une source.
+Vous pouvez aussi saisir la **Clé TomTom** dans **Clés et accès**. Elle n’est jamais écrite dans le code ni dans les réglages d’une source.
 
 ## Réglages d’une source
 
@@ -42,7 +42,7 @@ Ce service n’appartient pas au projet Cornelius : sa disponibilité, ses condi
 
 ## Un profil, plusieurs destinations
 
-Cornelius gère déjà le choix de la personne : chaque source a un **propriétaire**, et une source personnelle ne sert et ne s’affiche que lorsque sa propriétaire est reconnue par la caméra.
+Chaque source a un **propriétaire**. En conversation, Cornelius donne accès aux trajets personnels selon le profil reconnu et les réglages de reconnaissance. Si votre version propose le mode **Voix seule**, une voix reconnue peut suffire. Pour l’affichage permanent d’un trajet personnel, la caméra doit reconnaître la personne.
 
 - **Un trajet par personne** : créez une source par personne (« Trajet de Sacha ») avec son départ et son arrivée, et réglez son propriétaire. Une source du foyer s’affiche pour tout le monde.
 - **Plusieurs destinations pour la même personne** : créez une source par destination (« travail », « salle de sport », « école »). À la voix, prononcez son nom : « à quelle heure j’arrive à la salle de sport ? ». Sans précision, Cornelius demande laquelle. L’affichage permanent ne dépend pas de la voix : activez « Afficher en permanence sur le miroir » seulement sur le trajet du matin.

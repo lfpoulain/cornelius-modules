@@ -13,7 +13,7 @@ Le module Transports STO couvre la **région de Gatineau, au Québec** : il donn
 - Parmi les itinéraires proposés, le module retient celui qui arrive le plus tôt. « Le prochain » est le premier départ qu’on peut attraper, marche jusqu’à l’arrêt comprise.
 - Le nom de l’arrêt est dit proprement : « à la station de la Gappe » pour « Station de la GAPPE #2 », avec l’apostrophe typographique.
 - Rien n’est inventé : sans durée chez Transitous, aucune durée n’est dite ; sans passage à attraper, le module le dit sans promettre de départ.
-- Les données restent en cache 1 minute.
+- Chaque question relance le calcul de l’itinéraire et la recherche des départs. Cornelius garde les résultats de la recherche d’adresse jusqu’à 10 minutes.
 
 La mécanique (géocodage, itinéraire, passages, phrase et carte) est commune aux modules de transport du Québec : [`_lib/transitous.ts`](../_lib/transitous.ts).
 

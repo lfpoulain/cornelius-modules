@@ -4,6 +4,12 @@ Cette page retrace les modules ajoutés et modifiés, du plus récent au plus an
 
 ## Non publié
 
+### 2026-12-15 · Compatibilité avec Cornelius 0.5.0
+
+- **Transports STM** (1.0.1) déclare sa clé facultative. Dès Cornelius 0.4.1, l’administration permet de créer une source sans clé pour consulter les horaires. La clé reste nécessaire pour les avis et les passages en temps réel.
+- **Jours fériés au Canada** (1.0.1) demande les 10 minutes de cache HTTP que le cœur autorise. Le relevé de chaque source reste valable 12 heures.
+- Le guide d’installation distingue le catalogue du clone local. Les fiches et le tutoriel précisent les versions requises, les clés par source, la lecture HLS et les durées de cache.
+
 ### 2026-12-14 : Immich : clé API par profil et dernières photos
 
 **Modifié**

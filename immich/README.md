@@ -1,21 +1,23 @@
 # Module Immich
 
-Le module Immich permet de consulter les souvenirs du jour et de rechercher des photos par mots-clés depuis une instance [Immich](https://immich.app/) auto-hébergée. Cette fiche s’adresse à la personne qui règle le miroir et à celle qui lit le code du module (identifiant `immich`).
+Le module Immich permet de retrouver les souvenirs du jour, les dernières photos et les clichés correspondant à des mots-clés sur votre serveur [Immich](https://immich.app/). Il nécessite **Cornelius 0.5.0** ou plus récent.
 
 ## Ce que fait le module
 
-- Il répond à « montre nos souvenirs » et affiche une carte « Souvenirs Immich » avec les clichés « ce jour-là » des années précédentes (ou une sélection aléatoire de la photothèque s’il n’y a aucun souvenir daté du jour, annoncée comme telle).
-- Il répond à « affiche la dernière photo » ou « mes dernières photos » et affiche une carte « Dernières photos » triée par date décroissante (`POST /api/search/metadata`).
-- Il répond à « cherche mes photos de vacances » et affiche une carte « Photos : vacances » grâce à la recherche sémantique CLIP d’Immich (`POST /api/search/smart`).
-- Quand aucun souvenir ni photo n’est disponible, il affiche « Aucun souvenir aujourd’hui » ou « Aucune photo trouvée ».
-- Les données restent en cache une minute.
+La carte affiche une liste textuelle de cinq clichés au plus, avec leur date, leur nom de fichier et leur lieu si disponible. Les images elles-mêmes restent sur le serveur Immich.
+
+- « Montre nos souvenirs » affiche les souvenirs du jour des années précédentes. S’il n’y en a aucun, Cornelius annonce une sélection aléatoire de la photothèque.
+- « Affiche la dernière photo » demande un seul résultat. « Mes dernières photos » donne la liste des clichés par date décroissante (`POST /api/search/metadata`).
+- « Cherche mes photos de vacances » affiche une carte « Photos : vacances » grâce à la recherche sémantique CLIP d’Immich (`POST /api/search/smart`).
+- Sans résultat, la carte indique « Aucun souvenir aujourd’hui » ou « Aucune photo trouvée ».
+- Cornelius garde les souvenirs du jour une minute en cache. Une recherche ou une demande avec un nombre explicite de clichés interroge à nouveau Immich.
 
 ## Jeton requis
 
 Le module a besoin d’une clé API Immich (gratuite, générée depuis les paramètres du compte sur votre serveur Immich).
 
-- **Une clé par profil (`perSource: true`, Cornelius 0.5.0)** : vous pouvez saisir une clé API Immich propre à chaque source rattachée à un profil. Chaque personne reconnue devant le miroir par reconnaissance faciale accède alors uniquement à sa propre photothèque Immich avec une clé révocable individuellement.
-- **Clé partagée du foyer (repli)** : si vous saisissez une clé au niveau du module (dans l’administration ou via `.env`), elle sert de repli pour toute source sans clé propre :
+- Pour utiliser une **clé personnelle**, créez une source par profil, désignez la personne comme propriétaire et saisissez sa clé dans le formulaire de la source (`perSource: true`). Cette clé a priorité sur celle du module.
+- Toute source sans clé propre utilise la **clé partagée** du module. Dans **Clés et accès**, elle prend effet dès l’enregistrement. Si vous préférez le fichier `.env`, ajoutez la ligne suivante puis redémarrez Cornelius.
 
 ```ini
 CORNELIUS_IMMICH_API_KEY=votre-cle-api-immich
@@ -34,7 +36,6 @@ Dans **Modules → Immich → Ajouter une source** :
 ## Limites
 
 - **Confidentialité et données externes** : le miroir affiche les noms de fichiers des photos ainsi que la ville et le pays issus des métadonnées EXIF, visibles par toute personne dans la pièce. Ces métadonnées textuelles sont également transmises au fournisseur du modèle vocal/LLM configuré pour formuler la réponse orale.
-- Nécessite Cornelius 0.5.0 ou plus récent (gestion des clés par profil).
 - La recherche sémantique (`search`) est filtrée sur les images (`type: IMAGE`) et dépend du modèle CLIP activé sur votre serveur Immich.
 - En cas d’adresse invalide ou de clé absente (`config_invalid`), de clé refusée (`401`), de réponse illisible ou tronquée au-delà de 2 Mio (`malformed`), ou de serveur injoignable (`unavailable`), le module signale l’incident sans le masquer par une carte vide.
 - Licence des données : données privées hébergées sur votre propre instance Immich.

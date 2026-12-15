@@ -19,7 +19,7 @@ Le flux [SIRI-SX des perturbations non planifiées](https://opentransportdata.sw
 
 ## Jeton requis
 
-Le module a besoin d’un jeton SIRI-SX (gratuit), à demander sur [api-manager.opentransportdata.swiss](https://api-manager.opentransportdata.swiss/), produit **SIRI-SX-UNPLANNED**. Il se colle dans l’administration, **Mise en route → Clés et jetons**, ou dans le fichier `.env` avant de redémarrer :
+Le module a besoin d’un jeton SIRI-SX (gratuit), à demander sur [api-manager.opentransportdata.swiss](https://api-manager.opentransportdata.swiss/), produit **SIRI-SX-UNPLANNED**. Collez-le dans **Clés et accès** sous **Jeton SIRI-SX**. Si vous préférez le fichier `.env`, ajoutez la ligne suivante et redémarrez Cornelius.
 
 ```ini
 CORNELIUS_SIRI_SX_TOKEN=votre-jeton

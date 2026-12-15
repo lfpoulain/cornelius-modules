@@ -12,7 +12,7 @@ Le module Transports RTC couvre la **région de Québec** : il donne le prochain
 - Parmi les itinéraires proposés, le module retient celui qui arrive le plus tôt. « Le prochain » est le premier autobus qu’on peut attraper, marche jusqu’à l’arrêt comprise.
 - Le nom de l’arrêt est dit proprement : « au terminus D’Youville » pour « T. D'Youville », « H.-Mercier et Saint-Joachim » pour « H.-Mercier / Saint-Joachim ».
 - Rien n’est inventé : sans durée chez Transitous, aucune durée n’est dite ; sans passage à attraper, le module le dit sans promettre de départ ; un départ suivant inconnu n’est pas dit.
-- Les données restent en cache 1 minute.
+- Chaque question relance le calcul de l’itinéraire et la recherche des départs. Cornelius garde les résultats de la recherche d’adresse jusqu’à 10 minutes.
 
 La mécanique (géocodage, itinéraire, passages, phrase et carte) est commune aux modules de transport du Québec : [`_lib/transitous.ts`](../_lib/transitous.ts).
 
